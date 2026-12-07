@@ -21,7 +21,7 @@ Este documento preserva todo o histórico de construção, decisões técnicas, 
 | `89db472` | `M09` | Portal público do paciente (`/confirmar`, `/triagem`, `/p/:token`). |
 | `f0b685e` | `M10` | Tela 1 Admin: Raio-X de Sangria & Pulso do Dia. |
 | `45ce63c` | `M11` | Tela 2 Admin: Agenda Blindada (Dia/Semana), Sala de Espera ao vivo, encaixes e bloqueios. |
-| `d7f7785` | `M12`–`M22` | Conclusão completa: Modo TV por Voz, CRM + Prontuário CID-10/SIGTAP, Radar Hormozi, Radar SUS, Financeiro, Estúdio, Agência, Pedágio, Onboarding, Bundle Splitting, Testes (10/10) e empacotamento open-source (`Dockerfile`, instaladores, `README.md`). |
+| `d7f7785` | `M12`–`M22` | Conclusão completa: Modo TV por Voz, CRM + Prontuário CID-10/SIGTAP, Radar Hormozi, Radar SUS, Financeiro, Estúdio, Agência, Onboarding, Bundle Splitting, Testes (10/10) e empacotamento open-source (`Dockerfile`, instaladores, `README.md`). |
 | `675877a` | Polish 1 | Alinhamento de componentes de `M13`–`M18` e correção dos campos reais do Diff SUS (`oldCents` → `newCents`, `pctChange`). |
 | `a489fda` | Polish 2 | Aplicação da skill **Impeccable** (`Operate` + `Distill` + `Craft Floor`), correção de 18 variáveis CSS indefinidas e fix do falso positivo de alerta `Alergia`. |
 | `48fd14a` | Redesign | Redesign completo do Painel Admin no estilo **Bento Grid + Sidebar Escura** (`#141519` + `#D8F852` + `#EAEDF2`). |

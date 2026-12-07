@@ -210,11 +210,11 @@
     },
     {
       "id": "M18",
-      "title": "Admin Tela 8: Modo Agência (Multi-Clínica), API v1, Webhooks + Aba Pedágio + Ctrl+K + Onboarding",
+      "title": "Admin Tela 8: Modo Agência (Multi-Clínica), API v1, Webhooks + Ctrl+K + Onboarding",
       "status": "done",
       "deliverables": [
         "src/pages/AdminAgency.tsx: gestão multi-clínica, Gerador de Clínica-Demo em 15 segundos para agências prospectarem, chaves API v1 (pls_...), Webhooks (ZapFlow/n8n/Garimpo) com teste e logs",
-        "src/pages/AdminPedagio.tsx no padrão oficial do Matheus (cancela animada + links da comunidade)",
+        "Tela de agência multi-clínica e integrações",
         "src/components/CommandPalette.tsx (Ctrl+K global: acha paciente, procedimento SIGTAP/CID-10, navega ou gera Pix) + src/components/OnboardingModal.tsx"
       ],
       "completedAt": "2026-12-03T22:07:51.777Z",
@@ -259,10 +259,10 @@
       "title": "Empacotamento Open-Source + Prints Reais + Pausa Automática + Relatório Final às 06h",
       "status": "done",
       "deliverables": [
-        "README.md completo (Pedágio, copy Hormozi, prints reais em docs/, guia Docker/Dokploy, sincronização DATASUS FTP, API v1 e integração ZapFlow)",
+        "README.md completo (copy Hormozi, prints reais em docs/, guia Docker/Dokploy, sincronização DATASUS FTP, API v1 e integração ZapFlow)",
         "Dockerfile, .dockerignore, instalar.sh, instalar.ps1 e LICENSE (MIT)",
         "Screenshots reais capturados de Landing Page, Agendamento Pix, Raio-X Hormozi, Agenda, CRM, Radar SUS/Prefeituras e Modo TV anexados à resposta",
-        "Smoke test final completo + pausar rotina automaticamente (active: false) + entregar relatório final ao Matheus"
+        "Smoke test final completo + pausar rotina automaticamente (active: false) + entregar relatório final ao responsável"
       ],
       "completedAt": "2026-12-03T22:07:51.777Z",
       "notes": "Implementado, verificado com typecheck, build, npm test (10/10), varredura.mjs (0 erros) e auditoria no navegador."

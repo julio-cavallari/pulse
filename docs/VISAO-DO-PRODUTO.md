@@ -34,5 +34,5 @@ $$\text{Valor} = \frac{\text{Resultado dos Sonhos} \times \text{Probabilidade Pe
 
 1. **Donos de Clínicas e Consultórios:** substitui múltiplos sistemas caros e fecha os vazamentos de caixa com operação simples para recepção e profissionais.
 2. **Desenvolvedores e Agências (Modo Agência):** permite hospedar uma instância e clonar uma **Clínica-Demo personalizada em segundos** para apresentar ao vivo no celular do prospect, conectando automações via **API v1** e **Webhooks HMAC** (ZapFlow, n8n, Make).
-3. **Comunidade Open-Source:** código aberto sob licença MIT, instaladores 1-clique (`instalar.sh` / `instalar.ps1`), `Dockerfile` pronto para VPS/Dokploy e módulo **Pedágio** como assinatura cultural do projeto.
+3. **Comunidade Open-Source:** código aberto sob licença MIT, instaladores 1-clique (`instalar.sh` / `instalar.ps1`) e `Dockerfile` pronto para VPS/Dokploy.
 

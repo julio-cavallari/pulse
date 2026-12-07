@@ -28,7 +28,7 @@ Agenda com sinal no Pix, recepção com caixa, prontuário com corpo 3D, WhatsAp
 
 <a href="#instalação-rápida"><img src="https://img.shields.io/badge/%E2%AC%87%20Como%20instalar-1f56ff?style=for-the-badge" alt="Como instalar" height="44" /></a>
 &nbsp;
-<a href="https://x.com/mongarde_"><img src="https://img.shields.io/badge/Siga%20no%20X-000000?style=for-the-badge&logo=x&logoColor=white" alt="Seguir @mongarde_ no X" height="44" /></a>
+<a href="#instalação-rápida"><img src="https://img.shields.io/badge/%E2%AD%90%20Star%20no%20GitHub-1f56ff?style=for-the-badge" alt="Dar uma estrela no GitHub" height="44" /></a>
 
 <br /><br />
 
@@ -36,20 +36,12 @@ Agenda com sinal no Pix, recepção com caixa, prontuário com corpo 3D, WhatsAp
 
 </div>
 
-## 🚧 Pedágio
-
-O Pulso é grátis. O pedágio não custa nada, só faz isso aqui antes de instalar:
-
-- [ ] [Seguir o @mongarde_ no X](https://x.com/mongarde_)
-- [ ] [Visitar o deidegraca.com.br](https://deidegraca.com.br)
-- [ ] ⭐ Dar uma estrela aqui no Pulso
-
 ## Instalação rápida
 
 **Mac ou Linux:**
 
 ```bash
-git clone https://github.com/matheusmongarde/pulse.git
+git clone https://github.com/julio-cavallari/pulse.git
 cd pulse
 ./instalar.sh
 npm start
@@ -58,7 +50,7 @@ npm start
 **Windows (PowerShell):**
 
 ```powershell
-git clone https://github.com/matheusmongarde/pulse.git
+git clone https://github.com/julio-cavallari/pulse.git
 cd pulse
 powershell -ExecutionPolicy Bypass -File instalar.ps1
 npm start
@@ -141,7 +133,7 @@ A chave Pix da clínica é cadastrada pela gestão em **Estúdio do Site**. Sem 
 Com o instalador (instala as dependências e gera a interface):
 
 ```bash
-git clone https://github.com/matheusmongarde/pulse.git
+git clone https://github.com/julio-cavallari/pulse.git
 cd pulse
 ./instalar.sh        # no Windows: powershell -ExecutionPolicy Bypass -File instalar.ps1
 npm start
@@ -168,7 +160,7 @@ docker run -d --name pulso --restart unless-stopped -p 4320:4320 -v pulso-data:/
 
 Abra <http://127.0.0.1:4320/admin>. Para parar e iniciar de novo: `docker stop pulso` e `docker start pulso`. Os dados continuam no volume `pulso-data`.
 
-**No Dokploy:** crie um serviço do tipo **Application**, escolha **GitHub** como fonte e informe `https://github.com/matheusmongarde/pulse`. O Dokploy acha o `Dockerfile` sozinho. Coloque a porta do container `4320`, ligue um domínio com HTTPS pelo proxy da plataforma e adicione um volume persistente com destino **`/app/data`**.
+**No Dokploy:** crie um serviço do tipo **Application**, escolha **GitHub** como fonte e informe `https://github.com/julio-cavallari/pulse`. O Dokploy acha o `Dockerfile` sozinho. Coloque a porta do container `4320`, ligue um domínio com HTTPS pelo proxy da plataforma e adicione um volume persistente com destino **`/app/data`**.
 
 - **`/app/data` é obrigatório:** é ali que ficam o banco, a chave de criptografia, a sessão do WhatsApp, fotos, exames e anexos. Sem o volume, tudo some a cada deploy.
 - **Crie sua conta logo depois do deploy.** Em produção, a primeira conta pede o **código de instalação** que aparece no log do servidor ao iniciar (ou o valor de `PULSO_SETUP_TOKEN`).
@@ -281,7 +273,7 @@ Dados de saúde são **dados sensíveis** pela LGPD. A clínica que instala o Pu
 
 ## Projeto
 
-Pulso é desenvolvido por [Matheus Mongarde](https://github.com/matheusmongarde).
+Pulso é mantido por [Julio Cavallari](https://github.com/julio-cavallari).
 
 ### Créditos
 

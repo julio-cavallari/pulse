@@ -22,7 +22,7 @@ $$\text{Valor} = \frac{\text{Resultado dos Sonhos} \times \text{Probabilidade Pe
 
 1. **Para a Clínica:** Elimina R$ 300–800/mês de 3 SaaS desconectados e salva R$ 5.000–30.000/mês em faltas evitadas + orçamentos e retornos recuperados.
 2. **Para Devs e Agências (Modo Agência):** Instala 1 instância na VPS, clona uma **Clínica-Demo** com o nome do prospect em 30 segundos (mesma mecânica de ouro do `garimpo`), mostra funcionando ao vivo no celular do doutor e vende por **R$ 1.500–3.000 de setup + R$ 297–597/mês**.
-3. **Para Distribuição Gratuita (deidegraca.com.br):** Open-source MIT com módulo **Pedágio**, webhooks prontos para conectar ao **ZapFlow** e **n8n**, instaladores 1-clique (`instalar.sh` / `instalar.ps1`) e `Dockerfile` para Dokploy.
+3. **Para Distribuição Gratuita:** Open-source MIT, webhooks prontos para conectar ao **ZapFlow** e **n8n**, instaladores 1-clique (`instalar.sh` / `instalar.ps1`) e `Dockerfile` para Dokploy.
 
 ## Pilar 5 — Inteligência DATASUS / SIA-SUS & Credenciamento de Prefeituras
 
