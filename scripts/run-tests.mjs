@@ -37,6 +37,7 @@ import { seedDatabase } from "../server/seed.mjs";
 import { backfillClinicMembers, hashPassword } from "../server/db.mjs";
 import { hardenInstallation } from "../server/auth.mjs";
 import { origemPublica } from "../server/security.mjs";
+import { fdiFromStructureId, kindFromStructureId, DENTES_ESPERADOS, MAX_KB } from "./build-arcada.mjs";
 import crypto from "node:crypto";
 
 let passed = 0;
@@ -208,6 +209,46 @@ await test("Parser DBF nativo: valida leitura de arquivo DBF dBase III sintetico
   } finally {
     try { fs.unlinkSync(tmpDbf); } catch {}
   }
+});
+
+await test("Arcada: mapeia structureId do BodyParts3D para FDI e classifica dente/gengiva/osso", async () => {
+  // Contrato derivado do asset do organui/teeth-3d: "<arch>-<side>-<kind>".
+  assert.equal(fdiFromStructureId("upper-right-first-molar"), 16);
+  assert.equal(fdiFromStructureId("lower-left-central-incisor"), 31);
+  assert.equal(fdiFromStructureId("upper-left-lateral-incisor"), 22);
+  assert.equal(fdiFromStructureId("lower-right-second-premolar"), 45);
+  // Siso não existe no asset, mas o mapeamento tem de existir (contrato do FDI 8).
+  assert.equal(fdiFromStructureId("upper-right-third-molar"), 18);
+  assert.equal(fdiFromStructureId("lower-left-third-molar"), 38);
+  // Estruturas que não são dente.
+  for (const id of ["upper-gum", "lower-gum", "right-maxilla", "left-maxilla", "mandible"]) {
+    assert.equal(fdiFromStructureId(id), null, id);
+  }
+  assert.equal(fdiFromStructureId("garbage"), null);
+  assert.equal(fdiFromStructureId(""), null);
+  assert.equal(kindFromStructureId("upper-gum"), "gum");
+  assert.equal(kindFromStructureId("mandible"), "bone");
+  assert.equal(kindFromStructureId("right-maxilla"), "bone");
+  assert.equal(kindFromStructureId("upper-right-canine"), "tooth");
+  assert.equal(kindFromStructureId("x"), null);
+});
+
+await test("Arcada: o GLB entregue tem 28 dentes, FDI único e cabe no teto de tamanho", async () => {
+  const dados = fs.readFileSync(path.join(process.cwd(), "public/anatomia/arcada.glb"));
+  const kb = dados.length / 1024;
+  assert.ok(kb <= MAX_KB, `${kb.toFixed(0)} KB passa do teto de ${MAX_KB} KB`);
+  const jsonLen = dados.readUInt32LE(12);
+  const gltf = JSON.parse(dados.subarray(20, 20 + jsonLen).toString("utf8"));
+  const dentes = (gltf.nodes || []).filter((n) => n.extras?.kind === "tooth");
+  assert.equal(dentes.length, DENTES_ESPERADOS, `dentes no GLB: ${dentes.length}`);
+  const fdis = dentes.map((n) => n.extras.fdi);
+  assert.equal(new Set(fdis).size, DENTES_ESPERADOS, "FDI duplicado no GLB");
+  for (const f of fdis) assert.ok(Number.isInteger(f) && f >= 11 && f <= 48, `FDI inválido: ${f}`);
+  // Nenhum siso no asset — a limitação é conhecida e o 2D cobre.
+  assert.ok(!fdis.some((f) => f % 10 === 8), "o asset não deveria ter terceiros molares");
+  // Gengiva e osso existem para as camadas do componente.
+  assert.equal((gltf.nodes || []).filter((n) => n.extras?.kind === "gum").length, 2);
+  assert.equal((gltf.nodes || []).filter((n) => n.extras?.kind === "bone").length, 3);
 });
 
 // 3. Testes HTTP Integrados em SQLite Temporario
