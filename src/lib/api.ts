@@ -145,6 +145,8 @@ export interface ClinicBrief {
   keyType?: string;
   pixHolderName?: string;
   pixCity?: string;
+  /** A clínica atende odontologia: liga a aba da arcada no prontuário. */
+  arcada?: boolean;
 }
 
 export interface AuthMeResponse {

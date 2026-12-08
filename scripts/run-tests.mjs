@@ -312,6 +312,66 @@ await test("Odontograma: teto de 200 marcas e uso real (32 dentes x 5 faces) cab
   assert.equal(sanitizeDentalMarks(real).length, 160, "o teto não atrapalha uso real");
 });
 
+await test("Odontograma: rótulo FDI cobre os 32 dentes e os grupos são distinguíveis", async () => {
+  const { fdiToLabel, FDI_ALL, FDI_3D, DENTAL_CONDS, COND_TONE, COND_LABEL, DENTAL_FACES } = await import("../src/lib/dental.ts");
+  assert.equal(FDI_ALL.length, 32, "FDI_ALL tem os 32 dentes");
+  assert.equal(FDI_3D.length, 28, "FDI_3D tem os 28 do asset");
+  assert.deepEqual([...FDI_3D].sort((a, b) => a - b).filter((f) => f % 10 === 8), [], "o 3D não tem siso");
+  // Todo FDI tem rótulo único e com o número na frente.
+  const rotulos = FDI_ALL.map((f) => fdiToLabel(f));
+  assert.equal(new Set(rotulos).size, 32, "rótulo duplicado");
+  for (const f of FDI_ALL) {
+    const r = fdiToLabel(f);
+    assert.ok(r.startsWith(`${f} · `), `rótulo de ${f}: ${r}`);
+    assert.ok(r.length > 6, `rótulo curto demais: ${r}`);
+  }
+  // Grupos reconhecíveis.
+  assert.equal(fdiToLabel(11), "11 · incisivo central superior direito");
+  assert.equal(fdiToLabel(36), "36 · 1º molar inferior esquerdo");
+  assert.equal(fdiToLabel(48), "48 · 3º molar (siso) inferior direito");
+  // Toda condição tem tom e rótulo (senão a legenda some).
+  for (const c of DENTAL_CONDS) {
+    assert.ok(COND_TONE[c], `cond ${c} sem tom`);
+    assert.ok(COND_LABEL[c], `cond ${c} sem rótulo`);
+  }
+  assert.equal(DENTAL_FACES.length, 5);
+});
+
+await test("Odontograma: tom do dente segue a condição mais grave e siso só no 2D", async () => {
+  const { toothTone, marcasSoNo2D, marksForTooth, historyForTooth } = await import("../src/lib/dental.ts");
+  assert.equal(toothTone([], 36), null);
+  assert.equal(toothTone([{ fdi: 36, face: null, cond: "restauracao", note: "" }], 36), "calm");
+  // Cárie (hot) vence restauração (calm) no mesmo dente.
+  assert.equal(
+    toothTone([
+      { fdi: 36, face: "oclusal", cond: "restauracao", note: "" },
+      { fdi: 36, face: "mesial", cond: "carie", note: "" },
+    ], 36),
+    "hot",
+  );
+  // Coroa (info) vence restauração (calm).
+  assert.equal(
+    toothTone([
+      { fdi: 11, face: null, cond: "restauracao", note: "" },
+      { fdi: 11, face: null, cond: "coroa", note: "" },
+    ], 11),
+    "info",
+  );
+  // Siso marcado aparece como "só no 2D".
+  const comSiso = [{ fdi: 38, face: null, cond: "ausente", note: "" }, { fdi: 36, face: null, cond: "carie", note: "" }];
+  assert.deepEqual(marcasSoNo2D(comSiso).map((m) => m.fdi), [38]);
+  // Filtros por dente, incluindo histórico.
+  assert.equal(marksForTooth(comSiso, 36).length, 1);
+  const hist = [
+    { fdi: 36, face: null, cond: "carie", note: "", date: "2026-01-01T00:00:00Z" },
+    { fdi: 36, face: null, cond: "restauracao", note: "", date: "2026-06-01T00:00:00Z" },
+    { fdi: 11, face: null, cond: "coroa", note: "", date: "2026-03-01T00:00:00Z" },
+  ];
+  const h36 = historyForTooth(hist, 36);
+  assert.equal(h36.length, 2);
+  assert.equal(h36[0].date, "2026-06-01T00:00:00Z", "histórico vem do mais recente para o mais antigo");
+});
+
 // 3. Testes HTTP Integrados em SQLite Temporario
 const tmpDb = path.join(os.tmpdir(), `pulso-e2e-${Date.now()}.sqlite`);
 const tmpWaDir = fs.mkdtempSync(path.join(os.tmpdir(), "pulso-wa-"));
