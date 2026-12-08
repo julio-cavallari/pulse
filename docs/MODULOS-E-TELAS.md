@@ -50,11 +50,12 @@ Protegido por `AuthGate.tsx` (login com sessão em cookie `HttpOnly` + botão **
 - **O que faz:** grade horária **Dia** (colunas por profissional das 07h às 20h com linha de hora atual e clique direto em horários livres) e **Semana** (Seg–Sáb); faixa viva de **Sala de Espera** com transições em 1 clique (`Chegou` → `Chamar na TV` → `Em Consulta` → `Concluído` / `Faltou` / `Baixar Pix`); gavetas para **Novo Encaixe** (com opção de sobreposição controlada em conflito `409` e QR Pix), **Bloqueio de Horário** e reagendamento inline.
 
 ### Tela 3 — CRM Kanban + Ficha 360° & Prontuário (`/admin/crm`)
-- **Arquivos:** `src/pages/AdminCrm.tsx`, `src/components/PatientDrawer360.tsx`.
+- **Arquivos:** `src/pages/AdminCrm.tsx`, `src/components/PatientDrawer360.tsx`, `src/components/ArcadaView.tsx`, `src/components/Arcada3D.tsx`, `src/components/Odontograma2D.tsx`, `src/components/ModeloTabs.tsx`.
 - **O que faz:** quadro Kanban com **6 etapas sincronizadas** (drag-and-drop e soma em `R$` por coluna), filtros de busca e abertura da **Ficha 360°**:
   - Dados cadastrais e alerta real de alergias (ignorando falsos positivos como `"Nenhuma conhecida"`).
   - **Evolução SOAP** com autocomplete real de **CID-10 (15.615 códigos)** e **SIGTAP (5.572 procedimentos)**.
   - Criação de propostas `/p/:token` e **Impressão A4 limpa** (Receita, Atestado e Guia).
+  - **Arcada dentária (clínica odontológica):** a mesma ficha ganha as abas *Arcada dentária* / *Corpo inteiro*. A arcada abre em 3D (28 dentes clicáveis por FDI, gengiva e osso em camadas) com fallback para o **odontograma 2D de 32 dentes**. Marca por dente e por face: cárie, restauração, ausente, extração indicada, coroa, implante, canal, fratura e lesão periapical. O odontograma sai no A4.
 - **Print real:**
 
 ![CRM Kanban](./crm-kanban.png)

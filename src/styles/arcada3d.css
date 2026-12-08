@@ -1,0 +1,109 @@
+/* ---------- Arcada 3D do prontuário ---------- */
+/* Mesma linguagem do corpo 3D (.b3), com nome próprio porque são dois canvas. */
+.ar3 {
+  position: relative;
+  height: 560px;
+  min-height: 420px;
+  border-radius: 28px;
+  overflow: hidden;
+  background:
+    radial-gradient(120% 80% at 50% 30%, #ffffff 0%, #eef1f6 55%, #e3e8f0 100%);
+  isolation: isolate;
+  user-select: none;
+}
+[data-theme="dark"] .ar3 { background: radial-gradient(120% 80% at 50% 30%, #1d2433 0%, #141a26 60%, #0f141d 100%); }
+.ar3.is-failed { display: grid; place-items: center; height: 200px; color: var(--tinta-3); font-size: 14px; }
+.ar3-host { position: absolute; inset: 0; }
+.ar3-canvas { display: block; width: 100% !important; height: 100% !important; cursor: grab; touch-action: none; }
+.ar3-canvas:active { cursor: grabbing; }
+
+.ar3-loading { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; color: var(--tinta-2); font-size: 14px; font-weight: 600; }
+.ar3-spinner { width: 34px; height: 34px; border-radius: 50%; border: 3px solid var(--linha-forte); border-top-color: var(--t-azul); animation: ar3-spin 0.9s linear infinite; }
+@keyframes ar3-spin { to { transform: rotate(360deg); } }
+
+.ar3-pins { position: absolute; inset: 0; pointer-events: none; }
+.ar3-pin {
+  position: absolute; left: 0; top: 0; pointer-events: auto;
+  min-width: 28px; height: 26px; padding: 0 7px; border-radius: 13px; border: 0;
+  display: grid; place-items: center;
+  font: 800 11.5px/1 var(--fonte-codigo); color: #fff; letter-spacing: 0.02em;
+  background: var(--pc, #2f6bff);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--pc, #2f6bff) 22%, transparent), 0 8px 18px -6px rgba(13, 20, 36, 0.45);
+  cursor: pointer; transition: opacity 160ms ease;
+}
+.ar3-pin.t-hot { --pc: #e5383b; }
+.ar3-pin.t-warm { --pc: #d48a00; }
+.ar3-pin.t-info { --pc: #2f6bff; }
+.ar3-pin.t-calm { --pc: #12a06a; }
+
+.ar3-tip {
+  position: absolute; left: 0; top: 0; pointer-events: none; z-index: 3;
+  padding: 6px 11px; border-radius: 12px; white-space: nowrap;
+  background: rgba(13, 20, 36, 0.9); color: #fff; font: 650 12.5px/1.2 var(--fonte-texto);
+}
+
+.ar3-zoom { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); display: grid; gap: 10px; z-index: 2; }
+.ar3-zoom button, .ar3-x {
+  width: 44px; height: 44px; border-radius: 50%; border: 0; display: grid; place-items: center; cursor: pointer;
+  background: rgba(255, 255, 255, 0.86); color: var(--tinta-1); backdrop-filter: blur(10px);
+  box-shadow: 0 6px 18px -8px rgba(13, 20, 36, 0.3);
+}
+[data-theme="dark"] .ar3-zoom button, [data-theme="dark"] .ar3-x { background: rgba(30, 37, 52, 0.86); }
+.ar3-zoom button:hover { background: var(--superficie); }
+
+.ar3-top { position: absolute; left: 16px; right: 16px; top: 14px; display: flex; justify-content: flex-start; gap: 10px; flex-wrap: wrap; z-index: 2; pointer-events: none; }
+.ar3-top > * { pointer-events: auto; }
+.ar3-seg, .ar3-layers {
+  display: inline-flex; align-items: center; gap: 4px; padding: 4px; border-radius: var(--raio-pilula);
+  background: rgba(255, 255, 255, 0.86); backdrop-filter: blur(10px);
+  box-shadow: 0 6px 18px -10px rgba(13, 20, 36, 0.3);
+}
+[data-theme="dark"] .ar3-seg, [data-theme="dark"] .ar3-layers { background: rgba(30, 37, 52, 0.86); }
+/* Seis vistas não cabem numa linha no celular: quebra e mantém a pílula. */
+.ar3-seg { flex-wrap: wrap; max-width: 100%; }
+.ar3-layers { position: absolute; right: 16px; bottom: 16px; z-index: 2; }
+.ar3-layers > svg { margin: 0 4px 0 8px; color: var(--tinta-3); }
+.ar3-seg button, .ar3-layers button {
+  border: 0; background: transparent; padding: 7px 13px; border-radius: var(--raio-pilula);
+  font: 650 12.5px/1 var(--fonte-texto); color: var(--tinta-2); cursor: pointer;
+}
+.ar3-seg button.is-on, .ar3-layers button.is-on { background: var(--t-azul, #2f6bff); color: #fff; }
+.ar3-seg button:hover:not(.is-on), .ar3-layers button:hover:not(.is-on) { background: var(--hover); }
+
+.ar3-hint {
+  position: absolute; left: 16px; bottom: 16px; right: 200px; margin: 0;
+  font: 600 11.5px/1.3 var(--fonte-texto); color: var(--tinta-3); pointer-events: none;
+}
+
+.ar3-card {
+  position: absolute; left: 16px; top: 70px; z-index: 4;
+  width: 232px; padding: 14px 16px; border-radius: 20px;
+  background: color-mix(in srgb, var(--superficie) 92%, transparent);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 18px 40px -22px rgba(13, 20, 36, 0.5), 0 0 0 1px var(--linha);
+  animation: ar3-card-in 180ms ease-out;
+}
+[data-theme="dark"] .ar3-card { background: color-mix(in srgb, #1b2230 92%, transparent); }
+@keyframes ar3-card-in { from { opacity: 0; transform: translateY(-4px); } }
+.ar3-card-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.ar3-card-ico { width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center; background: var(--rebaixo); color: var(--tinta-2); }
+.ar3-x { width: 30px; height: 30px; box-shadow: none; background: transparent; }
+.ar3-card h4 { margin: 0 0 3px; font: 800 14px/1.25 var(--fonte-texto); color: var(--tinta-1); }
+.ar3-card-sub { margin: 0; font: 600 11.5px/1.35 var(--fonte-texto); color: var(--tinta-3); }
+
+.ar3-credit {
+  position: absolute; right: 16px; top: 62px; margin: 0; max-width: 210px; text-align: right;
+  font: 600 10px/1.3 var(--fonte-texto); color: var(--tinta-3); opacity: 0.7; pointer-events: none;
+}
+
+@media (max-width: 720px) {
+  .ar3 { height: 460px; }
+  .ar3-card { left: 12px; right: 12px; width: auto; top: auto; bottom: 60px; }
+  .ar3-zoom { top: 64px; transform: none; }
+  .ar3-hint { display: none; }
+  .ar3-credit { display: none; }
+  .ar3-seg button { padding: 7px 9px; font-size: 11.5px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ar3-card, .ar3-spinner { animation: none; }
+}

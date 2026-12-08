@@ -26,6 +26,9 @@ import {
   type AdminContextResponse,
 } from "../lib/api";
 import { BodyMap, bodyMarkSummary, type BodyMark, type BodyMarkHistory } from "./BodyMap";
+import ArcadaView from "./ArcadaView";
+import { ModeloTabs, modeloInicial, salvarModelo, type Modelo } from "./ModeloTabs";
+import { type DentalMark, type DentalMarkHistory } from "../lib/dental";
 import { ExamesPanel } from "./ExamesPanel";
 import { AnexosPanel } from "./AnexosPanel";
 import { ProblemasPanel } from "./ProblemasPanel";
@@ -92,6 +95,7 @@ interface PatientDetailPayload {
     sigtapLabel?: string;
     prescription?: Array<{ drug?: string; medication?: string; dosage: string; instructions: string }>;
     bodyMarks?: BodyMark[];
+    dentalMarks?: DentalMark[];
   }>;
   proposals?: Array<{
     id: string;
@@ -217,6 +221,14 @@ export const PatientDrawer360: React.FC<{
   // Serviços da clínica que já têm código SUS: atalho para o procedimento mais comum.
   const [clinicSvcs, setClinicSvcs] = useState<Array<{ name: string; code: string; label: string }>>([]);
   const [bodyMarks, setBodyMarks] = useState<BodyMark[]>([]);
+  const [dentalMarks, setDentalMarks] = useState<DentalMark[]>([]);
+  // Um canvas por vez: a aba escolhida decide qual modelo monta.
+  const userId = context?.user?.id || "anon";
+  const [modelo, setModelo] = useState<Modelo>(() => modeloInicial(context?.clinic, userId));
+  // Troca de clínica (ou clínica ainda carregando): reavalia o default.
+  useEffect(() => {
+    setModelo(modeloInicial(context?.clinic, userId));
+  }, [context?.clinic?.id, context?.clinic?.arcada, userId]);
   const [rxItems, setRxItems] = useState<Array<{ drug: string; dosage: string; instructions: string }>>([
     { drug: "", dosage: "", instructions: "" },
   ]);
@@ -438,8 +450,15 @@ export const PatientDrawer360: React.FC<{
   const handleAddNote = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!patient) return;
-    if (!soap.subjective.trim() && !soap.objective.trim() && !soap.assessment.trim() && !soap.plan.trim() && bodyMarks.length === 0) {
-      setFeedback({ kind: "err", msg: "Preencha ao menos um campo da evolução ou marque uma região do corpo." });
+    if (
+      !soap.subjective.trim() &&
+      !soap.objective.trim() &&
+      !soap.assessment.trim() &&
+      !soap.plan.trim() &&
+      bodyMarks.length === 0 &&
+      dentalMarks.length === 0
+    ) {
+      setFeedback({ kind: "err", msg: "Preencha ao menos um campo da evolução ou marque uma região do corpo ou um dente." });
       return;
     }
     try {
@@ -459,6 +478,7 @@ export const PatientDrawer360: React.FC<{
         sigtapLabel: selectedSigtap?.label || "",
         prescription: cleanRx,
         bodyMarks,
+        dentalMarks,
       });
       setSoap((s) => ({ ...s, subjective: "", objective: "", assessment: "", plan: "" }));
       setSelectedCid(null);
@@ -467,6 +487,7 @@ export const PatientDrawer360: React.FC<{
       setSigtapQuery("");
       setRxItems([{ drug: "", dosage: "", instructions: "" }]);
       setBodyMarks([]);
+      setDentalMarks([]);
       setFeedback({ kind: "ok", msg: "Evolução registrada no prontuário." });
       await loadPatient();
       onChanged();
@@ -538,6 +559,10 @@ export const PatientDrawer360: React.FC<{
 
   const markHistory: BodyMarkHistory[] = (data?.notes || []).flatMap((n) =>
     (n.bodyMarks || []).map((m) => ({ ...m, date: n.createdAt })),
+  );
+
+  const dentalHistory: DentalMarkHistory[] = (data?.notes || []).flatMap((n) =>
+    (n.dentalMarks || []).map((m) => ({ ...m, date: n.createdAt })),
   );
 
   const clinical = canSeeClinical(accesses) && !data?.redacted;
@@ -901,17 +926,39 @@ export const PatientDrawer360: React.FC<{
                         </button>
                       </div>
 
-                      <div className="p360-bodymap">
-                        <div className="p360-bodymap-head">
-                          <span className="field-label">Mapa do corpo</span>
-                          {bodyMarks.length > 0 && (
-                            <span className="badge badge-info">
-                              {bodyMarks.length} {bodyMarks.length === 1 ? "região" : "regiões"}
-                            </span>
-                          )}
-                        </div>
-                        <BodyMap marks={bodyMarks} onChange={setBodyMarks} history={markHistory} />
-                      </div>
+                      <ModeloTabs
+                        modelo={modelo}
+                        onChange={(m) => {
+                          setModelo(m);
+                          salvarModelo(userId, m);
+                        }}
+                        arcadaPrimeiro={Boolean(context?.clinic?.arcada)}
+                        badgeArcada={dentalMarks.length}
+                        badgeCorpo={bodyMarks.length}
+                      >
+                        {(m) =>
+                          m === "arcada" ? (
+                            <ArcadaView
+                              marks={dentalMarks}
+                              onChange={setDentalMarks}
+                              history={dentalHistory}
+                              readOnly={!canProblems}
+                            />
+                          ) : (
+                            <div className="p360-bodymap">
+                              <div className="p360-bodymap-head">
+                                <span className="field-label">Mapa do corpo</span>
+                                {bodyMarks.length > 0 && (
+                                  <span className="badge badge-info">
+                                    {bodyMarks.length} {bodyMarks.length === 1 ? "região" : "regiões"}
+                                  </span>
+                                )}
+                              </div>
+                              <BodyMap marks={bodyMarks} onChange={setBodyMarks} history={markHistory} />
+                            </div>
+                          )
+                        }
+                      </ModeloTabs>
 
                       <div className="p360-form-grid">
                         <div className="p360-sus-field">

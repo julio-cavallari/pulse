@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from "react";
 import { Printer, X } from "lucide-react";
 import { bodyMarkSummary, type BodyMark } from "./BodyMap";
+import { OdontogramaA4 } from "./OdontogramaA4";
+import { type DentalMark } from "../lib/dental";
 import "../styles/documento-clinico.css";
 
 export type DocKind = "receita" | "atestado" | "guia" | "relatorio";
@@ -21,6 +23,7 @@ export interface DocNote {
   sigtapLabel?: string;
   prescription?: Array<{ drug?: string; medication?: string; dosage: string; instructions: string }>;
   bodyMarks?: BodyMark[];
+  dentalMarks?: DentalMark[];
 }
 
 export interface DocClinic {
@@ -124,6 +127,7 @@ export const DocumentoClinico: React.FC<{
 
   const rx = note.prescription || [];
   const marcas = (note.bodyMarks || []).map(bodyMarkSummary).join("; ");
+  const marcasDentarias: DentalMark[] = note.dentalMarks || [];
   const assinatura = [note.professionalRole, note.professionalRegistry].filter(Boolean).join(" · ");
   const local = clinic?.city ? `${clinic.city}${clinic.state ? `/${clinic.state}` : ""}, ${dataLonga(new Date())}.` : `${dataLonga(new Date())}.`;
 
@@ -388,6 +392,7 @@ export const DocumentoClinico: React.FC<{
                     <p>{marcas}</p>
                   </section>
                 )}
+                {marcasDentarias.length > 0 && <OdontogramaA4 marks={marcasDentarias} />}
                 {rx.length > 0 && (
                   <section>
                     <h2>Prescrição</h2>

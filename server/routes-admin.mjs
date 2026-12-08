@@ -138,6 +138,61 @@ function sanitizePrescriptionItems(raw) {
 
 const BODY_MARK_KINDS = new Set(["dor", "lesao", "procedimento", "observacao"]);
 
+/** Faces do dente (superfícies). `null` = dente inteiro. */
+const DENTAL_FACES = new Set(["mesial", "distal", "oclusal", "vestibular", "lingual"]);
+/** Condições que o odontograma entende. Fechado de propósito. */
+const DENTAL_CONDS = new Set([
+  "carie",
+  "restauracao",
+  "ausente",
+  "extracao_indicada",
+  "coroa",
+  "implante",
+  "canal",
+  "fratura",
+  "lesao_periapical",
+]);
+/** Condições que existem POR FACE; as demais são sempre do dente inteiro. */
+const DENTAL_SURFACE_CONDS = new Set(["carie", "restauracao", "fratura"]);
+/** Teto de marcas por nota. 32 dentes x 5 faces = 160; 200 dá folga. */
+const DENTAL_MARKS_MAX = 200;
+/** FDI válido: 11-18, 21-28, 31-38, 41-48 (inclui os sisos, mesmo sem 3D). */
+function fdiValido(fdi) {
+  if (!Number.isInteger(fdi)) return false;
+  const q = Math.floor(fdi / 10);
+  const p = fdi % 10;
+  return q >= 1 && q <= 4 && p >= 1 && p <= 8;
+}
+
+/**
+ * Marcas do odontograma: dente (FDI) + face opcional + condição.
+ * Diferente de sanitizeBodyMarks: vocabulário próprio, teto próprio, e
+ * condição desconhecida é DESCARTADA (não rebaixada), porque condição sem
+ * interpretação clínica não deve virar dado.
+ */
+export function sanitizeDentalMarks(raw) {
+  if (!Array.isArray(raw)) return [];
+  const vistos = new Set();
+  const saida = [];
+  for (const m of raw) {
+    const fdi = Number(m?.fdi);
+    if (!fdiValido(fdi)) continue;
+    const cond = String(m?.cond || "").trim().toLowerCase();
+    if (!DENTAL_CONDS.has(cond)) continue;
+    let face = String(m?.face || "").trim().toLowerCase() || null;
+    // Condição de dente inteiro nunca carrega face; condição de superfície
+    // só aceita face conhecida.
+    if (!DENTAL_SURFACE_CONDS.has(cond)) face = null;
+    else if (face && !DENTAL_FACES.has(face)) face = null;
+    const chave = `${fdi}|${face}|${cond}`;
+    if (vistos.has(chave)) continue;
+    vistos.add(chave);
+    saida.push({ fdi, face, cond, note: String(m?.note || "").trim().slice(0, 200) });
+    if (saida.length >= DENTAL_MARKS_MAX) break;
+  }
+  return saida;
+}
+
 /** Marcas do mapa corporal: regiao do corpo + tipo + intensidade (0-10, so para dor). */
 function sanitizeBodyMarks(raw) {
   if (!Array.isArray(raw)) return [];
@@ -180,6 +235,7 @@ function formatClinicBrief(clinic) {
     depositPolicy: clinic.deposit_policy,
     pixConfigured: Boolean(clinic.pix_key && clinic.pix_key.trim()),
     keyType: clinic.pix_key_type,
+    arcada: Boolean(clinic.arcada),
     isDemo: Boolean(clinic.is_demo),
   };
 }
@@ -244,6 +300,7 @@ function formatClinicalNote(row) {
     sigtapLabel: row.sigtap_label || "",
     prescription: safeJsonParse(row.prescription_json, []),
     bodyMarks: safeJsonParse(row.body_marks_json, []),
+    dentalMarks: safeJsonParse(row.dental_marks_json, []),
     createdAt: row.created_at,
   };
 }
@@ -2919,8 +2976,9 @@ export function createAdminRouter(db) {
     const sigtapLabel = String(body.sigtapLabel || "").trim().slice(0, 240);
     const prescription = sanitizePrescriptionItems(body.prescription);
     const bodyMarks = sanitizeBodyMarks(body.bodyMarks);
+    const dentalMarks = sanitizeDentalMarks(body.dentalMarks);
 
-    if (!title && !subjective && !objective && !assessment && !plan && !content && prescription.length === 0 && bodyMarks.length === 0) {
+    if (!title && !subjective && !objective && !assessment && !plan && !content && prescription.length === 0 && bodyMarks.length === 0 && dentalMarks.length === 0) {
       return res.status(400).json({
         error: "Preencha ao menos um campo clinico (SOAP, conteudo ou prescricao).",
         code: "EMPTY_NOTE",
@@ -2964,8 +3022,8 @@ export function createAdminRouter(db) {
         id, clinic_id, patient_id, appointment_id, professional_id,
         author_name, note_type, title, subjective, objective,
         assessment, plan, content, cid_code, cid_label,
-        sigtap_code, sigtap_label, prescription_json, body_marks_json, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        sigtap_code, sigtap_label, prescription_json, body_marks_json, dental_marks_json, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       noteId,
       clinic.id,
@@ -2986,6 +3044,7 @@ export function createAdminRouter(db) {
       sigtapLabel,
       JSON.stringify(prescription),
       JSON.stringify(bodyMarks),
+      JSON.stringify(dentalMarks),
       nowIso,
     );
 
@@ -3041,7 +3100,8 @@ export function createAdminRouter(db) {
         sigtap_code = ?,
         sigtap_label = ?,
         prescription_json = ?,
-        body_marks_json = ?
+        body_marks_json = ?,
+        dental_marks_json = ?
       WHERE id = ?
     `).run(
       NOTE_TYPES.has(body.noteType) ? body.noteType : current.note_type,
@@ -3057,6 +3117,7 @@ export function createAdminRouter(db) {
       body.sigtapLabel !== undefined ? String(body.sigtapLabel).trim().slice(0, 240) : current.sigtap_label,
       nextPrescriptionJson,
       body.bodyMarks !== undefined ? JSON.stringify(sanitizeBodyMarks(body.bodyMarks)) : current.body_marks_json,
+      body.dentalMarks !== undefined ? JSON.stringify(sanitizeDentalMarks(body.dentalMarks)) : current.dental_marks_json,
       current.id,
     );
 

@@ -78,7 +78,7 @@ Sistema de gestão para clínicas particulares e credenciadas ao SUS. Junta o si
 - **Agenda Blindada:** dia e semana, encaixes, bloqueios, confirmação e reagendamento pelo link do paciente.
 - **Recepção e caixa:** fila do dia, chegada, Pix com QR e copia e cola gerado na hora, dinheiro com troco, cartão, e o caixa de hoje separado por forma de pagamento.
 - **Fila e TV:** chamada na TV da recepção com voz em português, sala de espera ao vivo e prioridade por risco. A TV abre com um código secreto no link: clique em **TV** no painel e use esse endereço no aparelho.
-- **Prontuário:** evolução com CID-10 (15.615) e SIGTAP (5.572), problemas do paciente, exames, anexos, impressão A4 e mapa do corpo em 3D.
+- **Prontuário:** evolução com CID-10 (15.615) e SIGTAP (5.572), problemas do paciente, exames, anexos, impressão A4 e mapa do corpo em 3D. Em clínica odontológica, a mesma ficha abre a **arcada dentária em 3D** e o odontograma de 32 dentes, com cárie, restauração, ausência, coroa, implante, canal, fratura e lesão periapical por dente e por face.
 - **Conversas no WhatsApp:** todas as conversas da clínica num lugar, setores, e uma IA que responde, triagem e passa para a equipe em assunto de saúde.
 - **CRM e recuperação:** funil Kanban, orçamentos parados, faltas e retornos vencidos com mensagem pronta.
 - **Financeiro:** quanto entrou, quanto sobrou, repasse por profissional, recibo A4 e cobrança Pix.
@@ -235,8 +235,8 @@ server/datasus.mjs      Base DATASUS/SIGTAP e diferenças do mês
 server/whatsapp.mjs     WhatsApp e conversas
 server/ai.mjs           IA das conversas e do consultório
 src/                    Aplicação React e telas
-public/anatomia/        Modelo 3D do corpo
-scripts/                Testes e utilitários (usuário, dados de exemplo)
+public/anatomia/        Modelos 3D do corpo e da arcada (licenças em CREDITOS.md)
+scripts/                Testes, build do asset da arcada e utilitários
 docs/                   Documentação e prints
 data/                   Banco local, chaves e arquivos (nunca vai para o git)
 ```

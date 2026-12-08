@@ -34,9 +34,11 @@ import {
 } from "../server/datasus.mjs";
 import { createApp } from "../server/index.mjs";
 import { seedDatabase } from "../server/seed.mjs";
-import { backfillClinicMembers, hashPassword } from "../server/db.mjs";
+import { backfillClinicMembers, backfillClinicsArcada, hashPassword } from "../server/db.mjs";
 import { hardenInstallation } from "../server/auth.mjs";
 import { origemPublica } from "../server/security.mjs";
+import { fdiFromStructureId, kindFromStructureId, DENTES_ESPERADOS, MAX_KB } from "./build-arcada.mjs";
+import { sanitizeDentalMarks } from "../server/routes-admin.mjs";
 import crypto from "node:crypto";
 
 let passed = 0;
@@ -210,6 +212,283 @@ await test("Parser DBF nativo: valida leitura de arquivo DBF dBase III sintetico
   }
 });
 
+await test("Arcada: mapeia structureId do BodyParts3D para FDI e classifica dente/gengiva/osso", async () => {
+  // Contrato derivado do asset do organui/teeth-3d: "<arch>-<side>-<kind>".
+  assert.equal(fdiFromStructureId("upper-right-first-molar"), 16);
+  assert.equal(fdiFromStructureId("lower-left-central-incisor"), 31);
+  assert.equal(fdiFromStructureId("upper-left-lateral-incisor"), 22);
+  assert.equal(fdiFromStructureId("lower-right-second-premolar"), 45);
+  // Siso não existe no asset, mas o mapeamento tem de existir (contrato do FDI 8).
+  assert.equal(fdiFromStructureId("upper-right-third-molar"), 18);
+  assert.equal(fdiFromStructureId("lower-left-third-molar"), 38);
+  // Estruturas que não são dente.
+  for (const id of ["upper-gum", "lower-gum", "right-maxilla", "left-maxilla", "mandible"]) {
+    assert.equal(fdiFromStructureId(id), null, id);
+  }
+  assert.equal(fdiFromStructureId("garbage"), null);
+  assert.equal(fdiFromStructureId(""), null);
+  assert.equal(kindFromStructureId("upper-gum"), "gum");
+  assert.equal(kindFromStructureId("mandible"), "bone");
+  assert.equal(kindFromStructureId("right-maxilla"), "bone");
+  assert.equal(kindFromStructureId("upper-right-canine"), "tooth");
+  assert.equal(kindFromStructureId("x"), null);
+});
+
+await test("Arcada: o GLB entregue tem 28 dentes, FDI único e cabe no teto de tamanho", async () => {
+  const dados = fs.readFileSync(path.join(process.cwd(), "public/anatomia/arcada.glb"));
+  const kb = dados.length / 1024;
+  assert.ok(kb <= MAX_KB, `${kb.toFixed(0)} KB passa do teto de ${MAX_KB} KB`);
+  const jsonLen = dados.readUInt32LE(12);
+  const gltf = JSON.parse(dados.subarray(20, 20 + jsonLen).toString("utf8"));
+  const dentes = (gltf.nodes || []).filter((n) => n.extras?.kind === "tooth");
+  assert.equal(dentes.length, DENTES_ESPERADOS, `dentes no GLB: ${dentes.length}`);
+  const fdis = dentes.map((n) => n.extras.fdi);
+  assert.equal(new Set(fdis).size, DENTES_ESPERADOS, "FDI duplicado no GLB");
+  for (const f of fdis) assert.ok(Number.isInteger(f) && f >= 11 && f <= 48, `FDI inválido: ${f}`);
+  // Nenhum siso no asset — a limitação é conhecida e o 2D cobre.
+  assert.ok(!fdis.some((f) => f % 10 === 8), "o asset não deveria ter terceiros molares");
+  // Gengiva e osso existem para as camadas do componente.
+  assert.equal((gltf.nodes || []).filter((n) => n.extras?.kind === "gum").length, 2);
+  assert.equal((gltf.nodes || []).filter((n) => n.extras?.kind === "bone").length, 3);
+});
+
+await test("Odontograma: sanitizador aceita marca válida, descarta FDI/condição inválidos e respeita face", async () => {
+  // Marcas válidas: superfície preserva face, dente inteiro não.
+  assert.deepEqual(
+    sanitizeDentalMarks([{ fdi: 36, face: "oclusal", cond: "carie", note: "sulco profundo" }]),
+    [{ fdi: 36, face: "oclusal", cond: "carie", note: "sulco profundo" }],
+  );
+  assert.deepEqual(
+    sanitizeDentalMarks([{ fdi: 11, face: "vestibular", cond: "coroa" }]),
+    [{ fdi: 11, face: null, cond: "coroa", note: "" }],
+    "coroa é de dente inteiro: a face é ignorada",
+  );
+  // FDI fora da faixa: descartado.
+  for (const fdi of [10, 19, 20, 29, 30, 39, 40, 49, 55, 99, 0]) {
+    assert.deepEqual(sanitizeDentalMarks([{ fdi, cond: "carie" }]), [], `FDI ${fdi} deveria sair`);
+  }
+  // FDI não-inteiro: descartado.
+  for (const fdi of ["36a", null, undefined, NaN, 36.5]) {
+    assert.deepEqual(sanitizeDentalMarks([{ fdi, cond: "carie" }]), [], `FDI ${String(fdi)} deveria sair`);
+  }
+  // Condição desconhecida: descartada (não rebaixada para observação).
+  for (const cond of ["cavidade", "urgencia", "", null, "DOR"]) {
+    assert.deepEqual(sanitizeDentalMarks([{ fdi: 36, cond }]), [], `cond ${String(cond)} deveria sair`);
+  }
+  // Face inválida em condição de superfície: vira dente inteiro.
+  assert.deepEqual(
+    sanitizeDentalMarks([{ fdi: 36, face: "cervical", cond: "carie" }]),
+    [{ fdi: 36, face: null, cond: "carie", note: "" }],
+  );
+  // Dedupe por (fdi, face, cond).
+  assert.equal(
+    sanitizeDentalMarks([
+      { fdi: 36, face: "oclusal", cond: "carie" },
+      { fdi: 36, face: "oclusal", cond: "carie" },
+    ]).length,
+    1,
+  );
+  // Note cortada em 200.
+  assert.equal(sanitizeDentalMarks([{ fdi: 36, cond: "canal", note: "x".repeat(500) }])[0].note.length, 200);
+  // Não-array.
+  for (const v of [null, undefined, {}, "x", 42]) assert.deepEqual(sanitizeDentalMarks(v), []);
+});
+
+await test("Odontograma: teto de 200 marcas e uso real (32 dentes x 5 faces) cabe inteiro", async () => {
+  // 32 dentes x 5 faces distintos = 160 combinações reais; para passar de 200
+  // precisa variar a condição também.
+  const faces = ["mesial", "distal", "oclusal", "vestibular", "lingual"];
+  const conds = ["carie", "restauracao", "fratura"];
+  const muitas = [];
+  for (const q of [1, 2, 3, 4]) for (let p = 1; p <= 8; p++) for (const f of faces) for (const c of conds) {
+    muitas.push({ fdi: q * 10 + p, face: f, cond: c });
+  }
+  assert.ok(muitas.length > 200, `precisa passar de 200 para testar o teto (tem ${muitas.length})`);
+  assert.equal(sanitizeDentalMarks(muitas).length, 200, "trunca em 200");
+  // Uso real: 4 quadrantes x 8 dentes x 5 faces = 160 marcas distintas, todas cabem.
+  const real = [];
+  for (const q of [1, 2, 3, 4]) for (let p = 1; p <= 8; p++) for (const f of faces) real.push({ fdi: q * 10 + p, face: f, cond: "carie" });
+  assert.equal(real.length, 160);
+  assert.equal(sanitizeDentalMarks(real).length, 160, "o teto não atrapalha uso real");
+});
+
+await test("Odontograma: rótulo FDI cobre os 32 dentes e os grupos são distinguíveis", async () => {
+  const { fdiToLabel, FDI_ALL, FDI_3D, DENTAL_CONDS, COND_TONE, COND_LABEL, DENTAL_FACES } = await import("../src/lib/dental.ts");
+  assert.equal(FDI_ALL.length, 32, "FDI_ALL tem os 32 dentes");
+  assert.equal(FDI_3D.length, 28, "FDI_3D tem os 28 do asset");
+  assert.deepEqual([...FDI_3D].sort((a, b) => a - b).filter((f) => f % 10 === 8), [], "o 3D não tem siso");
+  // Todo FDI tem rótulo único e com o número na frente.
+  const rotulos = FDI_ALL.map((f) => fdiToLabel(f));
+  assert.equal(new Set(rotulos).size, 32, "rótulo duplicado");
+  for (const f of FDI_ALL) {
+    const r = fdiToLabel(f);
+    assert.ok(r.startsWith(`${f} · `), `rótulo de ${f}: ${r}`);
+    assert.ok(r.length > 6, `rótulo curto demais: ${r}`);
+  }
+  // Grupos reconhecíveis.
+  assert.equal(fdiToLabel(11), "11 · incisivo central superior direito");
+  assert.equal(fdiToLabel(36), "36 · 1º molar inferior esquerdo");
+  assert.equal(fdiToLabel(48), "48 · 3º molar (siso) inferior direito");
+  // Toda condição tem tom e rótulo (senão a legenda some).
+  for (const c of DENTAL_CONDS) {
+    assert.ok(COND_TONE[c], `cond ${c} sem tom`);
+    assert.ok(COND_LABEL[c], `cond ${c} sem rótulo`);
+  }
+  assert.equal(DENTAL_FACES.length, 5);
+});
+
+await test("Odontograma: tom do dente segue a condição mais grave e siso só no 2D", async () => {
+  const { toothTone, marcasSoNo2D, marksForTooth, historyForTooth } = await import("../src/lib/dental.ts");
+  assert.equal(toothTone([], 36), null);
+  assert.equal(toothTone([{ fdi: 36, face: null, cond: "restauracao", note: "" }], 36), "calm");
+  // Cárie (hot) vence restauração (calm) no mesmo dente.
+  assert.equal(
+    toothTone([
+      { fdi: 36, face: "oclusal", cond: "restauracao", note: "" },
+      { fdi: 36, face: "mesial", cond: "carie", note: "" },
+    ], 36),
+    "hot",
+  );
+  // Coroa (info) vence restauração (calm).
+  assert.equal(
+    toothTone([
+      { fdi: 11, face: null, cond: "restauracao", note: "" },
+      { fdi: 11, face: null, cond: "coroa", note: "" },
+    ], 11),
+    "info",
+  );
+  // Siso marcado aparece como "só no 2D".
+  const comSiso = [{ fdi: 38, face: null, cond: "ausente", note: "" }, { fdi: 36, face: null, cond: "carie", note: "" }];
+  assert.deepEqual(marcasSoNo2D(comSiso).map((m) => m.fdi), [38]);
+  // Filtros por dente, incluindo histórico.
+  assert.equal(marksForTooth(comSiso, 36).length, 1);
+  const hist = [
+    { fdi: 36, face: null, cond: "carie", note: "", date: "2026-01-01T00:00:00Z" },
+    { fdi: 36, face: null, cond: "restauracao", note: "", date: "2026-06-01T00:00:00Z" },
+    { fdi: 11, face: null, cond: "coroa", note: "", date: "2026-03-01T00:00:00Z" },
+  ];
+  const h36 = historyForTooth(hist, 36);
+  assert.equal(h36.length, 2);
+  assert.equal(h36[0].date, "2026-06-01T00:00:00Z", "histórico vem do mais recente para o mais antigo");
+});
+
+await test("Odontograma 2D: 32 dentes, sem sobreposição, ordem FDI e 5 faces com área", async () => {
+  const geo = await import("../src/lib/odontograma.ts");
+  const { posicaoDente, ordemVisual, FACES_POLIGONO, areaPoligono, LARGURA, ALTURA, DENTE } = geo;
+
+  const ordem = ordemVisual();
+  assert.equal(ordem.length, 32, "32 dentes no desenho");
+  assert.equal(new Set(ordem).size, 32, "nenhum FDI repetido");
+  // A ordem visual bate com a leitura clínica: 18..11, 21..28, 48..41, 31..38.
+  assert.deepEqual(ordem.slice(0, 8), [18, 17, 16, 15, 14, 13, 12, 11]);
+  assert.deepEqual(ordem.slice(8, 16), [21, 22, 23, 24, 25, 26, 27, 28]);
+  assert.deepEqual(ordem.slice(16, 24), [48, 47, 46, 45, 44, 43, 42, 41]);
+  assert.deepEqual(ordem.slice(24, 32), [31, 32, 33, 34, 35, 36, 37, 38]);
+
+  // Cada dente fica dentro do viewBox.
+  const caixas = [];
+  for (const fdi of ordem) {
+    const { x, y } = posicaoDente(fdi);
+    assert.ok(x >= 0 && x + DENTE <= LARGURA, `dente ${fdi} fora do viewBox em X (x=${x})`);
+    assert.ok(y >= 0 && y + DENTE <= ALTURA, `dente ${fdi} fora do viewBox em Y (y=${y})`);
+    caixas.push({ fdi, x, y });
+  }
+
+  // Nenhum par de dentes se sobrepõe.
+  for (let i = 0; i < caixas.length; i++) {
+    for (let j = i + 1; j < caixas.length; j++) {
+      const a = caixas[i], b = caixas[j];
+      const sep = a.x + DENTE <= b.x || b.x + DENTE <= a.x || a.y + DENTE <= b.y || b.y + DENTE <= a.y;
+      assert.ok(sep, `dentes ${a.fdi} e ${b.fdi} se sobrepõem`);
+    }
+  }
+
+  // Cada dente tem 5 faces, todas com área > 0 e dentro do quadrado do dente.
+  const faces = Object.entries(FACES_POLIGONO);
+  assert.equal(faces.length, 5, "5 faces por dente");
+  for (const [nome, pontos] of faces) {
+    assert.ok(areaPoligono(pontos) > 1, `face ${nome} com área degenerada: ${areaPoligono(pontos)}`);
+    for (const [px, py] of pontos) {
+      assert.ok(px >= 0 && px <= DENTE && py >= 0 && py <= DENTE, `face ${nome} escapa do dente: ${px},${py}`);
+    }
+  }
+
+  // Simetria: o dente espelhado (ex.: 16 e 26) fica na mesma altura.
+  assert.equal(posicaoDente(16).y, posicaoDente(26).y);
+  assert.equal(posicaoDente(36).y, posicaoDente(46).y);
+  // E o par 11/21 fica na linha do meio, um de cada lado.
+  assert.ok(posicaoDente(11).x < posicaoDente(21).x, "11 fica à esquerda de 21 na tela");
+});
+
+await test("Odontograma 2D: cada condição tem símbolo próprio (não depende de cor)", async () => {
+  // A forma é o contrato de acessibilidade: A4 em preto e branco e daltonismo.
+  // Lê a tabela REAL do componente (odontograma.ts é .ts puro, importável).
+  const { DENTAL_CONDS } = await import("../src/lib/dental.ts");
+  const src = fs.readFileSync(path.join(process.cwd(), "src/components/Odontograma2D.tsx"), "utf8");
+  const bloco = src.slice(src.indexOf("export function formaDaCondicao"), src.indexOf("/** Para a legenda. */"));
+  const simbolos = {};
+  for (const c of DENTAL_CONDS) {
+    const m = new RegExp(`case "${c}":\\s*return \\{ simbolo: "([^"]+)"`).exec(bloco);
+    assert.ok(m, `condição sem símbolo no componente: ${c}`);
+    simbolos[c] = m[1];
+  }
+  const valores = Object.values(simbolos);
+  assert.equal(new Set(valores).size, DENTAL_CONDS.length, `símbolo repetido: ${JSON.stringify(simbolos)}`);
+  // Nenhum símbolo vazio e nenhum com mais de 2 caracteres (cabe na face).
+  for (const [c, s] of Object.entries(simbolos)) {
+    assert.ok(s.length >= 1 && s.length <= 2, `símbolo de ${c} não cabe: "${s}"`);
+  }
+});
+
+await test("Modelo clínico: default por clínica, escolha manual vence e é por usuário", async () => {
+  // Regra real, importada de src/lib/modelo-clinico.ts (é o que garante
+  // "um canvas por vez": só o modelo escolhido é montado).
+  const { defaultModelo, modeloInicial, salvarModelo, chaveModelo, arcadaPrimeiro } = await import("../src/lib/modelo-clinico.ts");
+
+  const fakeStorage = (inicial = {}) => {
+    const dados = { ...inicial };
+    return {
+      getItem: (k) => (k in dados ? dados[k] : null),
+      setItem: (k, v) => {
+        dados[k] = v;
+      },
+      _dados: dados,
+    };
+  };
+
+  // Default pela clínica.
+  assert.equal(defaultModelo({ arcada: true }), "arcada");
+  assert.equal(defaultModelo({ arcada: false }), "corpo");
+  assert.equal(defaultModelo(null), "corpo");
+  assert.equal(defaultModelo(undefined), "corpo");
+  assert.equal(defaultModelo({}), "corpo");
+
+  // Escolha manual vence o default.
+  assert.equal(modeloInicial({ arcada: true }, "u1", fakeStorage({ "pulso.modelo.u1": "corpo" })), "corpo");
+  assert.equal(modeloInicial({ arcada: false }, "u1", fakeStorage({ "pulso.modelo.u1": "arcada" })), "arcada");
+  // Sem escolha manual: default.
+  assert.equal(modeloInicial({ arcada: true }, "u1", fakeStorage()), "arcada");
+  // É por usuário: a escolha de u1 não vaza para u2.
+  assert.equal(modeloInicial({ arcada: true }, "u2", fakeStorage({ "pulso.modelo.u1": "corpo" })), "arcada");
+  // Valor corrompido cai no default em vez de travar a ficha.
+  assert.equal(modeloInicial({ arcada: true }, "u1", fakeStorage({ "pulso.modelo.u1": "xyz" })), "arcada");
+  // Sem storage (SSR/teste): default.
+  assert.equal(modeloInicial({ arcada: true }, "u1", null), "arcada");
+
+  // Salvar grava na chave do usuário certo.
+  const st = fakeStorage();
+  salvarModelo("u9", "arcada", st);
+  assert.equal(chaveModelo("u9"), "pulso.modelo.u9");
+  assert.equal(st.getItem("pulso.modelo.u9"), "arcada");
+  assert.equal(st.getItem("pulso.modelo.outro"), null);
+
+  // As DUAS abas existem sempre; a flag decide só a ordem.
+  assert.equal(arcadaPrimeiro({ arcada: true }), true, "clínica odontológica abre na arcada");
+  assert.equal(arcadaPrimeiro({ arcada: false }), false, "clínica médica abre no corpo");
+  assert.equal(arcadaPrimeiro(null), false);
+  assert.equal(arcadaPrimeiro({}), false);
+});
+
 // 3. Testes HTTP Integrados em SQLite Temporario
 const tmpDb = path.join(os.tmpdir(), `pulso-e2e-${Date.now()}.sqlite`);
 const tmpWaDir = fs.mkdtempSync(path.join(os.tmpdir(), "pulso-wa-"));
@@ -254,6 +533,26 @@ try {
     assert.ok(me.json.clinics.length >= 1);
     clinicA = me.json.clinics[0];
   });
+
+await test("Arcada: backfill liga a clínica odontológica e não desliga quem já estava ligado", async () => {
+  const prova = db;
+  // O seed já criou a clínica odontológica (cli_odontoprime) antes da coluna existir.
+  db.prepare("UPDATE clinics SET arcada = 0").run();
+  const ligadas = backfillClinicsArcada(db);
+  assert.ok(ligadas >= 1, `backfill deveria ligar ao menos a clínica odontológica (ligou ${ligadas})`);
+  assert.equal(db.prepare("SELECT arcada FROM clinics WHERE id = 'cli_odontoprime'").get().arcada, 1);
+  // A médica não tem nada de odontologia: continua desligada.
+  assert.equal(db.prepare("SELECT arcada FROM clinics WHERE id = 'cli_helena'").get().arcada, 0);
+  // Idempotente: rodar de novo não muda nada.
+  const segunda = backfillClinicsArcada(db);
+  assert.equal(segunda, 0, "a segunda passada não deve alterar nada");
+  // E não desliga quem foi ligado manualmente.
+  db.prepare("UPDATE clinics SET arcada = 1 WHERE id = 'cli_helena'").run();
+  backfillClinicsArcada(db);
+  assert.equal(db.prepare("SELECT arcada FROM clinics WHERE id = 'cli_helena'").get().arcada, 1);
+  // Restaura o estado esperado pelos outros testes.
+  db.prepare("UPDATE clinics SET arcada = 0 WHERE id = 'cli_helena'").run();
+});
 
   await test("Demo por função: recepção, enfermagem e médico entram com o acesso certo; dia demo, problemas e perfil", async () => {
     const entrar = async (as) => {
@@ -313,6 +612,86 @@ try {
     assert.equal((await httpJson("/api/admin/sus/cids/I10", { headers: rec.H })).status, 403);
     const val = await httpJson("/api/admin/sus/validate", { method: "POST", headers: med.H, body: JSON.stringify({ codigo: "0301010072", idade: 40, sexo: "F" }) });
     assert.equal(val.status, 200);
+  });
+
+  await test("Clínica: arcada chega no /auth/me e no contexto do painel (não só no banco)", async () => {
+    // O bug que isso pega: a coluna existir e o serializer esquecer de expor.
+    const login = await httpJson("/api/auth/demo-login", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+    const H = { Cookie: (login.headers.get("set-cookie") || "").split(";")[0] };
+    const me = await httpJson("/api/auth/me", { headers: H });
+    assert.equal(me.status, 200);
+    const odonto = me.json.clinics.find((c) => c.id === "cli_odontoprime");
+    const medica = me.json.clinics.find((c) => c.id === "cli_helena");
+    assert.ok(odonto, "a clínica odontológica do seed aparece");
+    assert.equal(odonto.arcada, true, "/auth/me precisa expor arcada=true na odontológica");
+    assert.equal(medica.arcada, false, "/auth/me precisa expor arcada=false na médica");
+
+    // E o contexto do painel (que a ficha usa) também.
+    const ctx = await httpJson("/api/admin/context", { headers: H }).catch(() => null);
+    if (ctx && ctx.status === 200) {
+      assert.equal(typeof ctx.json.clinic.arcada, "boolean", "o contexto do painel expõe arcada");
+    }
+  });
+
+  await test("Odontograma na API: nota só com marcas dentárias, PATCH preserva/limpa e a ficha devolve igual", async () => {
+    const pid = db.prepare("SELECT id FROM patients WHERE clinic_id = 'cli_helena' ORDER BY id LIMIT 1").get().id;
+    const login = await httpJson("/api/auth/demo-login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ as: "medico" }) });
+    const H = { "Content-Type": "application/json", Cookie: (login.headers.get("set-cookie") || "").split(";")[0] };
+
+    // Nota SÓ com marcas dentárias: não é nota vazia.
+    const so = await httpJson(`/api/admin/patients/${pid}/notes`, {
+      method: "POST", headers: H,
+      body: JSON.stringify({ dentalMarks: [{ fdi: 36, face: "oclusal", cond: "carie", note: "sulco" }] }),
+    });
+    assert.equal(so.status, 201, JSON.stringify(so.json));
+    assert.deepEqual(so.json.note.dentalMarks, [{ fdi: 36, face: "oclusal", cond: "carie", note: "sulco" }]);
+    assert.equal(so.json.note.bodyMarks.length, 0, "marcas dentárias não viram marcas do corpo");
+
+    // PATCH sem o campo preserva.
+    const noteId = so.json.note.id;
+    const semCampo = await httpJson(`/api/admin/patients/${pid}/notes/${noteId}`, {
+      method: "PATCH", headers: H, body: JSON.stringify({ subjective: "Sem dor hoje" }),
+    });
+    assert.equal(semCampo.status, 200);
+    assert.equal(semCampo.json.note.dentalMarks.length, 1, "PATCH sem o campo não pode apagar as marcas");
+
+    // PATCH com [] limpa.
+    const limpou = await httpJson(`/api/admin/patients/${pid}/notes/${noteId}`, {
+      method: "PATCH", headers: H, body: JSON.stringify({ dentalMarks: [] }),
+    });
+    assert.equal(limpou.json.note.dentalMarks.length, 0);
+
+    // PATCH com marcas inválidas: só as válidas entram.
+    const mistas = await httpJson(`/api/admin/patients/${pid}/notes/${noteId}`, {
+      method: "PATCH", headers: H,
+      body: JSON.stringify({ dentalMarks: [{ fdi: 99, cond: "carie" }, { fdi: 21, cond: "implante", face: "oclusal" }] }),
+    });
+    assert.deepEqual(mistas.json.note.dentalMarks, [{ fdi: 21, face: null, cond: "implante", note: "" }]);
+
+    // A ficha do paciente devolve igual.
+    const ficha = await httpJson(`/api/admin/patients/${pid}`, { headers: H });
+    assert.equal(ficha.status, 200);
+    const nota = (ficha.json.clinicalNotes || []).find((n) => n.id === noteId);
+    assert.ok(nota, "a nota tem de aparecer na ficha");
+    assert.deepEqual(nota.dentalMarks, [{ fdi: 21, face: null, cond: "implante", note: "" }]);
+
+    // OUTRA clínica não lê essa nota: cria um usuário dono só da clínica odontológica.
+    const outroEmail = `outra-${Date.now()}@teste.local`;
+    const { hashPassword: hash } = await import("../server/db.mjs");
+    db.prepare(
+      "INSERT INTO users (id, email, name, password_hash, role, active, created_at) VALUES (?, ?, ?, ?, 'owner', 1, ?)",
+    ).run("usr_outra_clinica", outroEmail, "Dono da Odonto", await hash("senha-teste-123"), new Date().toISOString());
+    db.prepare(
+      "INSERT OR REPLACE INTO clinic_members (user_id, clinic_id, role, created_at) VALUES (?, 'cli_odontoprime', 'owner', ?)",
+    ).run("usr_outra_clinica", new Date().toISOString());
+    const outraLogin = await httpJson("/api/auth/login", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: outroEmail, password: "senha-teste-123" }),
+    });
+    assert.equal(outraLogin.status, 200, JSON.stringify(outraLogin.json));
+    const HL = { "Content-Type": "application/json", Cookie: (outraLogin.headers.get("set-cookie") || "").split(";")[0] };
+    const outraFicha = await httpJson(`/api/admin/patients/${pid}`, { headers: HL });
+    assert.ok(outraFicha.status === 404 || outraFicha.status === 403, `isolamento: ${outraFicha.status}`);
   });
 
   await test("Recepção recebe: gera Pix da consulta (QR + copia e cola), confirma, recebe em dinheiro e fecha o caixa do dia", async () => {

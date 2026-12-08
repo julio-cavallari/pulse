@@ -107,3 +107,14 @@ pm run build (ite build) concluído em 2,15s; cara-propria/scripts/varredura.mj
 - Bundle splitting via `React.lazy` + `Suspense` em todos os módulos.
 - Verificações: `npm run typecheck` (0 erros), `npm run build` (OK), `npm test` (10/10 passando), `varredura.mjs` (0 erros), auditoria no navegador em 1440px e 390px + screenshots reais salvos em `docs/`.
 - Empacotamento open-source completo (`README.md`, `Dockerfile`, `.dockerignore`, `instalar.sh`, `instalar.ps1`, `LICENSE`).
+
+## 2026-12-07 — Arcada odontológica no prontuário
+
+- **Asset:** `public/anatomia/arcada.glb` derivado de `organui/teeth-3d` (BodyParts3D 4.3, CC BY-SA 2.1 JP). 33 malhas (28 dentes + 2 gengivas + maxila/mandíbula), 59.608 triângulos, 1,45 MB → **464 KB** com 3 materiais unificados + quantização + meshopt. Desvio máximo da quantização medido em **2,6 µm**. `scripts/build-arcada.mjs` reconstrói e falha se contagem, FDI ou teto de 700 KB saírem do esperado.
+- **Dados:** `clinical_notes.dental_marks_json` e `clinics.arcada`. Sanitizador próprio com 9 condições fechadas, face só para superfície, dedupe por `(fdi, face, cond)`, teto de 200 e condição desconhecida descartada. Backfill idempotente liga clínica odontológica pelo `specialty`/serviço/cargo e nunca desliga quem foi ligado à mão.
+- **3D:** `Arcada3D` com 28 dentes clicáveis por FDI, gengiva e osso em camadas, 6 presets de câmera e pins ancorados na coroa. Raiz cortada no colo clínico por clipping de material (`extras.coroaMm`).
+- **2D:** `Odontograma2D` com 32 dentes em cruz, 5 faces clicáveis e legenda. É o fallback sem WebGL e a base do A4. Cada condição tem símbolo próprio (não depende de cor).
+- **Integração:** abas *Arcada dentária* / *Corpo inteiro* na ficha, com **um único canvas WebGL montado por vez** (medido no DOM: 1 canvas em todos os estados). Preferência por usuário em `localStorage`.
+- **Impressão:** bloco do odontograma no A4 com legenda e lista das marcas. Verificado no PDF: 1 página, 32 dentes, 9 formas distintas no texto extraído.
+- **Verificações:** `npm run typecheck` (0), `npm run build` (OK), `npm test` (**58/58**). Render real em 1440 e 390×844, troca de aba com contagem de canvas, e A4 em PDF.
+- **Fora de escopo (declarado):** periodontograma, dentição decídua, terceiros molares no 3D (o asset não tem — o odontograma 2D cobre e a aba avisa), modelo do paciente (radiografia/escaneamento).
