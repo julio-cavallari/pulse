@@ -27,6 +27,25 @@ export const MAX_KB = 700;
 /** Quantos dentes o asset do BodyParts3D traz. */
 export const DENTES_ESPERADOS = 28;
 
+/** Comprimento clínico da coroa, em mm — usado no corte da raiz no render. */
+export const COROA_MM = {
+  "central-incisor": 10.5,
+  "lateral-incisor": 9.5,
+  canine: 11.0,
+  "first-premolar": 8.5,
+  "second-premolar": 8.5,
+  "first-molar": 7.5,
+  "second-molar": 7.5,
+  "third-molar": 7.0,
+};
+
+/** "upper-right-first-molar" -> 7.5 */
+export function coroaMmFromStructureId(id) {
+  const m = /^(upper|lower)-(right|left)-(.+)$/.exec(String(id || ""));
+  if (!m) return null;
+  return COROA_MM[m[3]] ?? null;
+}
+
 export const POSICAO_FDI = {
   "central-incisor": 1,
   "lateral-incisor": 2,
@@ -106,7 +125,8 @@ async function executar(SRC, DEST) {
       console.error(`Dente sem FDI reconhecido: "${id}"`);
       process.exit(1);
     }
-    node.setExtras({ ...extras, structureId: id, kind, fdi });
+    const coroaMm = kind === "tooth" ? coroaMmFromStructureId(id) : null;
+    node.setExtras({ ...extras, structureId: id, kind, fdi, coroaMm });
     if (kind === "tooth") dentes.push({ id, fdi });
   }
 
