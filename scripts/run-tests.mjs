@@ -443,7 +443,7 @@ await test("Odontograma 2D: cada condição tem símbolo próprio (não depende 
 await test("Modelo clínico: default por clínica, escolha manual vence e é por usuário", async () => {
   // Regra real, importada de src/lib/modelo-clinico.ts (é o que garante
   // "um canvas por vez": só o modelo escolhido é montado).
-  const { defaultModelo, modeloInicial, salvarModelo, chaveModelo, mostrarArcada } = await import("../src/lib/modelo-clinico.ts");
+  const { defaultModelo, modeloInicial, salvarModelo, chaveModelo, arcadaPrimeiro } = await import("../src/lib/modelo-clinico.ts");
 
   const fakeStorage = (inicial = {}) => {
     const dados = { ...inicial };
@@ -482,11 +482,11 @@ await test("Modelo clínico: default por clínica, escolha manual vence e é por
   assert.equal(st.getItem("pulso.modelo.u9"), "arcada");
   assert.equal(st.getItem("pulso.modelo.outro"), null);
 
-  // A aba aparece por flag da clínica OU por dado existente (não esconde marca).
-  assert.equal(mostrarArcada({ arcada: true }, false), true);
-  assert.equal(mostrarArcada({ arcada: false }, false), false);
-  assert.equal(mostrarArcada({ arcada: false }, true), true, "marca existente não pode sumir");
-  assert.equal(mostrarArcada(null, true), true);
+  // As DUAS abas existem sempre; a flag decide só a ordem.
+  assert.equal(arcadaPrimeiro({ arcada: true }), true, "clínica odontológica abre na arcada");
+  assert.equal(arcadaPrimeiro({ arcada: false }), false, "clínica médica abre no corpo");
+  assert.equal(arcadaPrimeiro(null), false);
+  assert.equal(arcadaPrimeiro({}), false);
 });
 
 // 3. Testes HTTP Integrados em SQLite Temporario

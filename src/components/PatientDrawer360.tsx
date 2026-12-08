@@ -932,7 +932,7 @@ export const PatientDrawer360: React.FC<{
                           setModelo(m);
                           salvarModelo(userId, m);
                         }}
-                        mostrarArcada={Boolean(context?.clinic?.arcada) || dentalMarks.length > 0 || dentalHistory.length > 0}
+                        arcadaPrimeiro={Boolean(context?.clinic?.arcada)}
                         badgeArcada={dentalMarks.length}
                         badgeCorpo={bodyMarks.length}
                       >
@@ -943,7 +943,6 @@ export const PatientDrawer360: React.FC<{
                               onChange={setDentalMarks}
                               history={dentalHistory}
                               readOnly={!canProblems}
-                              clinicNome={context?.clinic?.name}
                             />
                           ) : (
                             <div className="p360-bodymap">

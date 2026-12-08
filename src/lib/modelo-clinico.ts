@@ -42,10 +42,12 @@ export function salvarModelo(
 }
 
 /**
- * A aba da arcada aparece quando a clínica é odontológica OU quando já existe
- * marca dentária registrada. O segundo caso evita esconder dado de quem tem
- * `arcada = 0` mas recebeu marcas por API/integração.
+ * A ordem das abas na ficha: `true` = arcada primeiro (clínica odontológica).
+ *
+ * As DUAS visões existem em todo atendimento — o corpo não some do paciente de
+ * odontologia (ATM, cervicalgia, dor no ombro) e a arcada não some do paciente
+ * de medicina (um dente pode ser a queixa). Esta função decide só a ordem.
  */
-export function mostrarArcada(clinic: { arcada?: boolean } | null | undefined, temMarca: boolean): boolean {
-  return Boolean(clinic?.arcada) || temMarca;
+export function arcadaPrimeiro(clinic: { arcada?: boolean } | null | undefined): boolean {
+  return Boolean(clinic?.arcada);
 }

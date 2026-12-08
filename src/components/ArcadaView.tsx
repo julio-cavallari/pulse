@@ -40,13 +40,11 @@ export default function ArcadaView({
   onChange,
   history = [],
   readOnly = false,
-  clinicNome,
 }: {
   marks: DentalMark[];
   onChange: (next: DentalMark[]) => void;
   history?: DentalMarkHistory[];
   readOnly?: boolean;
-  clinicNome?: string;
 }) {
   const [modo, setModo] = useState<"3d" | "2d">(() => (temWebgl() ? "3d" : "2d"));
   const [selected, setSelected] = useState<number | null>(null);

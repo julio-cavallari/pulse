@@ -19,15 +19,15 @@ export type { Modelo };
 export function ModeloTabs({
   modelo,
   onChange,
-  mostrarArcada,
+  arcadaPrimeiro,
   badgeArcada,
   badgeCorpo,
   children,
 }: {
   modelo: Modelo;
   onChange: (m: Modelo) => void;
-  /** A clínica atende odontologia (ou já existe marca dentária na nota). */
-  mostrarArcada: boolean;
+  /** A clínica atende odontologia: a aba da arcada vem primeiro. */
+  arcadaPrimeiro: boolean;
   badgeArcada?: number;
   badgeCorpo?: number;
   children: (m: Modelo) => React.ReactNode;
@@ -36,16 +36,20 @@ export function ModeloTabs({
   const [montado, setMontado] = useState<Modelo>(modelo);
   useEffect(() => setMontado(modelo), [modelo]);
 
-  const abas: Array<{ id: Modelo; label: string; badge?: number; ico: React.ReactNode }> = [];
-  if (mostrarArcada) {
-    abas.push({ id: "arcada", label: "Arcada dentária", badge: badgeArcada, ico: <CircleDot size={14} /> });
+  // As duas visões existem em TODO atendimento. `clinics.arcada` decide apenas
+  // qual abre primeiro — corpo não some do paciente de odontologia (ATM,
+  // cervicalgia, dor no ombro) nem a arcada some do paciente de medicina
+  // (um dente pode ser a queixa). A ordem segue a especialidade da clínica.
+  const abas: Array<{ id: Modelo; label: string; badge?: number; ico: React.ReactNode }> = [
+    { id: "arcada", label: "Arcada dentária", badge: badgeArcada, ico: <CircleDot size={14} /> },
+    { id: "corpo", label: "Corpo inteiro", badge: badgeCorpo, ico: <Stethoscope size={14} /> },
+  ];
+  if (arcadaPrimeiro) {
+    // Clínica odontológica: arcada primeiro.
+    abas.sort((a, b) => (a.id === "arcada" ? -1 : 1));
+  } else {
+    abas.sort((a, b) => (a.id === "corpo" ? -1 : 1));
   }
-  abas.push({ id: "corpo", label: "Corpo inteiro", badge: badgeCorpo, ico: <Stethoscope size={14} /> });
-
-  // Clínica sem odontologia não deve ficar presa na aba da arcada (dado antigo).
-  useEffect(() => {
-    if (!mostrarArcada && modelo === "arcada") onChange("corpo");
-  }, [mostrarArcada, modelo, onChange]);
 
   return (
     <div className="p360-modelo">

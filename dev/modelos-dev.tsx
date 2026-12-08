@@ -29,7 +29,7 @@ function App() {
       <ModeloTabs
         modelo={modelo}
         onChange={(m) => { setModelo(m); (window as any).__troca = m; }}
-        mostrarArcada
+        arcadaPrimeiro
         badgeArcada={dental.length}
         badgeCorpo={corpo.length}
       >
