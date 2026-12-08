@@ -7,7 +7,7 @@ import cors from "cors";
 import express from "express";
 import { createActiveClinicMiddleware, createAuthRouter, createRateLimiter, createRequireAuth, hardenInstallation } from "./auth.mjs";
 import { createClinicalRedactor, createFilaRouter } from "./fila.mjs";
-import { backfillClinicMembers, getDb, openDatabase } from "./db.mjs";
+import { backfillClinicMembers, backfillClinicsArcada, getDb, openDatabase } from "./db.mjs";
 import { createAdminRouter } from "./routes-admin.mjs";
 import { createGrowthAdminRouter, createPublicApiV1Router } from "./routes-growth.mjs";
 import { createPublicRouter } from "./routes-public.mjs";
@@ -52,6 +52,7 @@ export function createApp({
     seedDatabase(db, { withDemoUser: isDemoEnabled() });
   }
   backfillClinicMembers(db);
+  backfillClinicsArcada(db);
   ensurePrimeiroAcessoSchema(db);
   ensureMidiaSchema(db);
   hardenInstallation(db, { log: silent ? {} : console });

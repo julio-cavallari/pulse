@@ -160,6 +160,7 @@ CREATE TABLE IF NOT EXISTS clinics (
   testimonials_json TEXT NOT NULL DEFAULT '[]',
   faqs_json TEXT NOT NULL DEFAULT '[]',
   tv_notice TEXT NOT NULL DEFAULT 'Bem-vindo! Acompanhe sua chamada no painel ou preencha sua pre-triagem pelo celular.',
+  arcada INTEGER NOT NULL DEFAULT 0,
   is_demo INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
@@ -274,6 +275,8 @@ CREATE TABLE IF NOT EXISTS clinical_notes (
   sigtap_code TEXT NOT NULL DEFAULT '',
   sigtap_label TEXT NOT NULL DEFAULT '',
   prescription_json TEXT NOT NULL DEFAULT '[]',
+  body_marks_json TEXT NOT NULL DEFAULT '[]',
+  dental_marks_json TEXT NOT NULL DEFAULT '[]',
   created_at TEXT NOT NULL
 );
 
@@ -513,6 +516,11 @@ export function openDatabase(dbPath = process.env.PULSO_DB_PATH || DEFAULT_DB_PA
   ensureColumn(db, "clinical_notes", "sigtap_label", "TEXT NOT NULL DEFAULT ''");
   ensureColumn(db, "clinical_notes", "prescription_json", "TEXT NOT NULL DEFAULT '[]'");
   ensureColumn(db, "clinical_notes", "body_marks_json", "TEXT NOT NULL DEFAULT '[]'");
+  // Marcas do odontograma (dente + face + condição), separadas do mapa corporal:
+  // o vocabulário e o teto são outros.
+  ensureColumn(db, "clinical_notes", "dental_marks_json", "TEXT NOT NULL DEFAULT '[]'");
+  // A clínica atende odontologia? Liga a aba da arcada no prontuário.
+  ensureColumn(db, "clinics", "arcada", "INTEGER NOT NULL DEFAULT 0");
   ensureColumn(db, "clinic_members", "accesses", "TEXT NOT NULL DEFAULT ''");
   ensureColumn(db, "clinic_members", "professional_id", "TEXT DEFAULT NULL");
   ensureColumn(db, "appointments", "risk", "TEXT NOT NULL DEFAULT ''");
@@ -567,6 +575,35 @@ export function backfillClinicMembers(db) {
     for (const clinic of clinics) insert.run(user.id, clinic.id, user.role || "owner", nowIso);
   }
   return orphans.length;
+}
+
+/**
+ * Chute inicial de "esta clinica atende odontologia" para quem ja existia antes da
+ * coluna `arcada`. Roda uma vez (so liga quem esta em 0), nunca desliga.
+ * Nao e regra de negocio: `specialty` e texto livre e display-only. O valor e
+ * editavel depois em Configuracoes; aqui e so para a clinica odontologica nao
+ * abrir sem a aba no primeiro boot.
+ */
+export function backfillClinicsArcada(db) {
+  const marcas = ["odonto", "dent", "implant", "ortodont", "periodont", "endodont"];
+  // SQLite nao tem regex: monta o OR de LIKE.
+  const condSpecialty = marcas.map(() => "lower(specialty) LIKE ?").join(" OR ");
+  const condServico = marcas.map(() => "lower(category) LIKE ? OR lower(name) LIKE ?").join(" OR ");
+  const condCargo = marcas.map(() => "lower(role) LIKE ?").join(" OR ");
+  const paramsSpecialty = marcas.map((m) => `%${m}%`);
+  const paramsServico = marcas.flatMap((m) => [`%${m}%`, `%${m}%`]);
+  const paramsCargo = marcas.map((m) => `%${m}%`);
+
+  const sql = `
+    UPDATE clinics SET arcada = 1
+    WHERE arcada = 0 AND (
+      ${condSpecialty}
+      OR id IN (SELECT clinic_id FROM services WHERE ${condServico})
+      OR id IN (SELECT clinic_id FROM professionals WHERE ${condCargo})
+    )
+  `;
+  const info = db.prepare(sql).run(...paramsSpecialty, ...paramsServico, ...paramsCargo);
+  return Number(info.changes || 0);
 }
 
 export function getDb(dbPath = process.env.PULSO_DB_PATH || DEFAULT_DB_PATH) {
