@@ -108,3 +108,25 @@
 @media print {
   .odo-face-simbolo { font-size: 8px; }
 }
+
+/* ---------- A4: odontograma em meia página ---------- */
+.dc-odonto-a4 { break-inside: avoid; page-break-inside: avoid; }
+.dc-odonto-a4-grid { display: grid; grid-template-columns: 1fr; gap: 8px; }
+.dc-odonto-a4-lista {
+  margin: 0; padding: 0 0 0 16px; list-style: disc;
+  font: 500 9.5pt/1.35 var(--fonte-texto); color: #000;
+}
+.dc-odonto-a4-lista li { margin: 0; }
+.dc-odonto-lista { font: 500 9.5pt/1.35 var(--fonte-texto); }
+
+@media print {
+  /* O odontograma tem de caber na meia página mesmo com 32 dentes marcados. */
+  .dc-odonto-a4 .odo { padding: 4px; }
+  .dc-odonto-a4 .odo-svg { max-height: 62mm; }
+  .dc-odonto-a4 h2 { font-size: 11pt; margin: 0 0 3mm; }
+  .dc-odonto-a4-lista { columns: 2; column-gap: 6mm; font-size: 8pt; }
+  .dc-odonto-a4 .odo-legenda { font-size: 7.5pt; gap: 2px 8px; }
+  /* Preto e branco: o símbolo carrega a informação, a cor só reforça. */
+  .dc-odonto-a4 .odo-face-simbolo, .dc-odonto-a4 .odo-simbolo { fill: #000 !important; }
+  .dc-odonto-a4 .odo-coroa { stroke: #444 !important; }
+}
