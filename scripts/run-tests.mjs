@@ -372,6 +372,74 @@ await test("Odontograma: tom do dente segue a condição mais grave e siso só n
   assert.equal(h36[0].date, "2026-06-01T00:00:00Z", "histórico vem do mais recente para o mais antigo");
 });
 
+await test("Odontograma 2D: 32 dentes, sem sobreposição, ordem FDI e 5 faces com área", async () => {
+  const geo = await import("../src/lib/odontograma.ts");
+  const { posicaoDente, ordemVisual, FACES_POLIGONO, areaPoligono, LARGURA, ALTURA, DENTE } = geo;
+
+  const ordem = ordemVisual();
+  assert.equal(ordem.length, 32, "32 dentes no desenho");
+  assert.equal(new Set(ordem).size, 32, "nenhum FDI repetido");
+  // A ordem visual bate com a leitura clínica: 18..11, 21..28, 48..41, 31..38.
+  assert.deepEqual(ordem.slice(0, 8), [18, 17, 16, 15, 14, 13, 12, 11]);
+  assert.deepEqual(ordem.slice(8, 16), [21, 22, 23, 24, 25, 26, 27, 28]);
+  assert.deepEqual(ordem.slice(16, 24), [48, 47, 46, 45, 44, 43, 42, 41]);
+  assert.deepEqual(ordem.slice(24, 32), [31, 32, 33, 34, 35, 36, 37, 38]);
+
+  // Cada dente fica dentro do viewBox.
+  const caixas = [];
+  for (const fdi of ordem) {
+    const { x, y } = posicaoDente(fdi);
+    assert.ok(x >= 0 && x + DENTE <= LARGURA, `dente ${fdi} fora do viewBox em X (x=${x})`);
+    assert.ok(y >= 0 && y + DENTE <= ALTURA, `dente ${fdi} fora do viewBox em Y (y=${y})`);
+    caixas.push({ fdi, x, y });
+  }
+
+  // Nenhum par de dentes se sobrepõe.
+  for (let i = 0; i < caixas.length; i++) {
+    for (let j = i + 1; j < caixas.length; j++) {
+      const a = caixas[i], b = caixas[j];
+      const sep = a.x + DENTE <= b.x || b.x + DENTE <= a.x || a.y + DENTE <= b.y || b.y + DENTE <= a.y;
+      assert.ok(sep, `dentes ${a.fdi} e ${b.fdi} se sobrepõem`);
+    }
+  }
+
+  // Cada dente tem 5 faces, todas com área > 0 e dentro do quadrado do dente.
+  const faces = Object.entries(FACES_POLIGONO);
+  assert.equal(faces.length, 5, "5 faces por dente");
+  for (const [nome, pontos] of faces) {
+    assert.ok(areaPoligono(pontos) > 1, `face ${nome} com área degenerada: ${areaPoligono(pontos)}`);
+    for (const [px, py] of pontos) {
+      assert.ok(px >= 0 && px <= DENTE && py >= 0 && py <= DENTE, `face ${nome} escapa do dente: ${px},${py}`);
+    }
+  }
+
+  // Simetria: o dente espelhado (ex.: 16 e 26) fica na mesma altura.
+  assert.equal(posicaoDente(16).y, posicaoDente(26).y);
+  assert.equal(posicaoDente(36).y, posicaoDente(46).y);
+  // E o par 11/21 fica na linha do meio, um de cada lado.
+  assert.ok(posicaoDente(11).x < posicaoDente(21).x, "11 fica à esquerda de 21 na tela");
+});
+
+await test("Odontograma 2D: cada condição tem símbolo próprio (não depende de cor)", async () => {
+  // A forma é o contrato de acessibilidade: A4 em preto e branco e daltonismo.
+  // Lê a tabela REAL do componente (odontograma.ts é .ts puro, importável).
+  const { DENTAL_CONDS } = await import("../src/lib/dental.ts");
+  const src = fs.readFileSync(path.join(process.cwd(), "src/components/Odontograma2D.tsx"), "utf8");
+  const bloco = src.slice(src.indexOf("export function formaDaCondicao"), src.indexOf("/** Para a legenda. */"));
+  const simbolos = {};
+  for (const c of DENTAL_CONDS) {
+    const m = new RegExp(`case "${c}":\\s*return \\{ simbolo: "([^"]+)"`).exec(bloco);
+    assert.ok(m, `condição sem símbolo no componente: ${c}`);
+    simbolos[c] = m[1];
+  }
+  const valores = Object.values(simbolos);
+  assert.equal(new Set(valores).size, DENTAL_CONDS.length, `símbolo repetido: ${JSON.stringify(simbolos)}`);
+  // Nenhum símbolo vazio e nenhum com mais de 2 caracteres (cabe na face).
+  for (const [c, s] of Object.entries(simbolos)) {
+    assert.ok(s.length >= 1 && s.length <= 2, `símbolo de ${c} não cabe: "${s}"`);
+  }
+});
+
 // 3. Testes HTTP Integrados em SQLite Temporario
 const tmpDb = path.join(os.tmpdir(), `pulso-e2e-${Date.now()}.sqlite`);
 const tmpWaDir = fs.mkdtempSync(path.join(os.tmpdir(), "pulso-wa-"));

@@ -1,0 +1,110 @@
+/* ---------- Odontograma 2D ---------- */
+.odo {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid var(--linha);
+  border-radius: 20px;
+  background: var(--superficie);
+}
+.odo-svg { width: 100%; height: auto; display: block; overflow: visible; }
+.odo.is-readonly .odo-face { cursor: default; }
+
+.odo-linha-media {
+  stroke: var(--linha-forte);
+  stroke-width: 1;
+  stroke-dasharray: 3 4;
+}
+
+.odo-coroa {
+  fill: var(--rebaixo);
+  stroke: var(--linha-forte);
+  stroke-width: 1;
+}
+.odo-dente.is-sel .odo-coroa {
+  stroke: var(--t-azul, #2f6bff);
+  stroke-width: 2.5;
+}
+
+.odo-face {
+  fill: transparent;
+  stroke: transparent;
+  stroke-width: 0.75;
+  cursor: pointer;
+  transition: fill 120ms ease;
+}
+.odo-face:hover { fill: color-mix(in srgb, var(--t-azul, #2f6bff) 12%, transparent); stroke: color-mix(in srgb, var(--t-azul, #2f6bff) 45%, transparent); }
+.odo-face:focus-visible { outline: none; fill: color-mix(in srgb, var(--t-azul, #2f6bff) 20%, transparent); }
+
+/* Cores por tom — a mesma linguagem do 3D. */
+.odo-face.t-hot { fill: color-mix(in srgb, #e5383b 34%, transparent); stroke: #e5383b; }
+.odo-face.t-warm { fill: color-mix(in srgb, #d48a00 30%, transparent); stroke: #d48a00; }
+.odo-face.t-info { fill: color-mix(in srgb, #2f6bff 28%, transparent); stroke: #2f6bff; }
+.odo-face.t-calm { fill: color-mix(in srgb, #12a06a 26%, transparent); stroke: #12a06a; }
+
+.odo-dente.t-hot .odo-coroa { fill: color-mix(in srgb, #e5383b 22%, var(--rebaixo)); stroke: #e5383b; }
+.odo-dente.t-warm .odo-coroa { fill: color-mix(in srgb, #d48a00 20%, var(--rebaixo)); stroke: #d48a00; }
+.odo-dente.t-info .odo-coroa { fill: color-mix(in srgb, #2f6bff 18%, var(--rebaixo)); stroke: #2f6bff; }
+.odo-dente.t-calm .odo-coroa { fill: color-mix(in srgb, #12a06a 16%, var(--rebaixo)); stroke: #12a06a; }
+
+.odo-simbolo {
+  font: 800 20px/1 var(--fonte-texto);
+  fill: var(--tinta-1);
+  text-anchor: middle;
+  pointer-events: none;
+}
+.odo-dente.t-hot .odo-simbolo { fill: #b02528; }
+.odo-dente.t-warm .odo-simbolo { fill: #8f5c00; }
+.odo-dente.t-info .odo-simbolo { fill: #1d47b8; }
+.odo-dente.t-calm .odo-simbolo { fill: #0b6b47; }
+
+.odo-fdi {
+  font: 700 11px/1 var(--fonte-codigo);
+  fill: var(--tinta-3);
+  text-anchor: middle;
+  pointer-events: none;
+}
+
+.odo-legenda {
+  display: flex; flex-wrap: wrap; gap: 6px 14px;
+  margin: 0; padding: 0; list-style: none;
+  font: 600 11.5px/1.4 var(--fonte-texto); color: var(--tinta-2);
+}
+.odo-legenda li { display: inline-flex; align-items: center; gap: 6px; }
+.odo-amostra {
+  display: grid; place-items: center;
+  width: 20px; height: 20px; border-radius: 6px;
+  background: var(--rebaixo); font-size: 12px; line-height: 1;
+}
+.odo-amostra.t-hot { background: color-mix(in srgb, #e5383b 22%, var(--rebaixo)); color: #b02528; }
+.odo-amostra.t-warm { background: color-mix(in srgb, #d48a00 20%, var(--rebaixo)); color: #8f5c00; }
+.odo-amostra.t-info { background: color-mix(in srgb, #2f6bff 18%, var(--rebaixo)); color: #1d47b8; }
+.odo-amostra.t-calm { background: color-mix(in srgb, #12a06a 16%, var(--rebaixo)); color: #0b6b47; }
+
+/* Impressão: o odontograma tem de sair legível em A4, sem sombra nem cor de fundo. */
+@media print {
+  .odo { border: 1px solid #bbb; border-radius: 0; padding: 8px; box-shadow: none; break-inside: avoid; }
+  .odo-face { transition: none; }
+  .odo-face.t-hot, .odo-face.t-warm, .odo-face.t-info, .odo-face.t-calm { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .odo-dente.t-hot .odo-coroa, .odo-dente.t-warm .odo-coroa,
+  .odo-dente.t-info .odo-coroa, .odo-dente.t-calm .odo-coroa { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .odo-legenda { font-size: 9px; gap: 4px 10px; }
+  .odo-fdi { font-size: 9px; }
+}
+
+/* Símbolo dentro da face: a forma carrega a condição, a cor só reforça. */
+.odo-face-simbolo {
+  font: 800 9px/1 var(--fonte-texto);
+  text-anchor: middle;
+  pointer-events: none;
+  fill: var(--tinta-1);
+}
+.odo-face-simbolo.t-hot { fill: #b02528; }
+.odo-face-simbolo.t-warm { fill: #8f5c00; }
+.odo-face-simbolo.t-info { fill: #1d47b8; }
+.odo-face-simbolo.t-calm { fill: #0b6b47; }
+
+/* Preto e branco: a impressão não depende de cor, mas o contraste precisa subir. */
+@media print {
+  .odo-face-simbolo { font-size: 8px; }
+}
