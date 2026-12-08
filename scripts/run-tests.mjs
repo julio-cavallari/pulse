@@ -440,6 +440,55 @@ await test("Odontograma 2D: cada condição tem símbolo próprio (não depende 
   }
 });
 
+await test("Modelo clínico: default por clínica, escolha manual vence e é por usuário", async () => {
+  // Regra real, importada de src/lib/modelo-clinico.ts (é o que garante
+  // "um canvas por vez": só o modelo escolhido é montado).
+  const { defaultModelo, modeloInicial, salvarModelo, chaveModelo, mostrarArcada } = await import("../src/lib/modelo-clinico.ts");
+
+  const fakeStorage = (inicial = {}) => {
+    const dados = { ...inicial };
+    return {
+      getItem: (k) => (k in dados ? dados[k] : null),
+      setItem: (k, v) => {
+        dados[k] = v;
+      },
+      _dados: dados,
+    };
+  };
+
+  // Default pela clínica.
+  assert.equal(defaultModelo({ arcada: true }), "arcada");
+  assert.equal(defaultModelo({ arcada: false }), "corpo");
+  assert.equal(defaultModelo(null), "corpo");
+  assert.equal(defaultModelo(undefined), "corpo");
+  assert.equal(defaultModelo({}), "corpo");
+
+  // Escolha manual vence o default.
+  assert.equal(modeloInicial({ arcada: true }, "u1", fakeStorage({ "pulso.modelo.u1": "corpo" })), "corpo");
+  assert.equal(modeloInicial({ arcada: false }, "u1", fakeStorage({ "pulso.modelo.u1": "arcada" })), "arcada");
+  // Sem escolha manual: default.
+  assert.equal(modeloInicial({ arcada: true }, "u1", fakeStorage()), "arcada");
+  // É por usuário: a escolha de u1 não vaza para u2.
+  assert.equal(modeloInicial({ arcada: true }, "u2", fakeStorage({ "pulso.modelo.u1": "corpo" })), "arcada");
+  // Valor corrompido cai no default em vez de travar a ficha.
+  assert.equal(modeloInicial({ arcada: true }, "u1", fakeStorage({ "pulso.modelo.u1": "xyz" })), "arcada");
+  // Sem storage (SSR/teste): default.
+  assert.equal(modeloInicial({ arcada: true }, "u1", null), "arcada");
+
+  // Salvar grava na chave do usuário certo.
+  const st = fakeStorage();
+  salvarModelo("u9", "arcada", st);
+  assert.equal(chaveModelo("u9"), "pulso.modelo.u9");
+  assert.equal(st.getItem("pulso.modelo.u9"), "arcada");
+  assert.equal(st.getItem("pulso.modelo.outro"), null);
+
+  // A aba aparece por flag da clínica OU por dado existente (não esconde marca).
+  assert.equal(mostrarArcada({ arcada: true }, false), true);
+  assert.equal(mostrarArcada({ arcada: false }, false), false);
+  assert.equal(mostrarArcada({ arcada: false }, true), true, "marca existente não pode sumir");
+  assert.equal(mostrarArcada(null, true), true);
+});
+
 // 3. Testes HTTP Integrados em SQLite Temporario
 const tmpDb = path.join(os.tmpdir(), `pulso-e2e-${Date.now()}.sqlite`);
 const tmpWaDir = fs.mkdtempSync(path.join(os.tmpdir(), "pulso-wa-"));
