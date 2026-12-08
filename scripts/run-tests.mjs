@@ -614,6 +614,25 @@ await test("Arcada: backfill liga a clínica odontológica e não desliga quem j
     assert.equal(val.status, 200);
   });
 
+  await test("Clínica: arcada chega no /auth/me e no contexto do painel (não só no banco)", async () => {
+    // O bug que isso pega: a coluna existir e o serializer esquecer de expor.
+    const login = await httpJson("/api/auth/demo-login", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+    const H = { Cookie: (login.headers.get("set-cookie") || "").split(";")[0] };
+    const me = await httpJson("/api/auth/me", { headers: H });
+    assert.equal(me.status, 200);
+    const odonto = me.json.clinics.find((c) => c.id === "cli_odontoprime");
+    const medica = me.json.clinics.find((c) => c.id === "cli_helena");
+    assert.ok(odonto, "a clínica odontológica do seed aparece");
+    assert.equal(odonto.arcada, true, "/auth/me precisa expor arcada=true na odontológica");
+    assert.equal(medica.arcada, false, "/auth/me precisa expor arcada=false na médica");
+
+    // E o contexto do painel (que a ficha usa) também.
+    const ctx = await httpJson("/api/admin/context", { headers: H }).catch(() => null);
+    if (ctx && ctx.status === 200) {
+      assert.equal(typeof ctx.json.clinic.arcada, "boolean", "o contexto do painel expõe arcada");
+    }
+  });
+
   await test("Odontograma na API: nota só com marcas dentárias, PATCH preserva/limpa e a ficha devolve igual", async () => {
     const pid = db.prepare("SELECT id FROM patients WHERE clinic_id = 'cli_helena' ORDER BY id LIMIT 1").get().id;
     const login = await httpJson("/api/auth/demo-login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ as: "medico" }) });

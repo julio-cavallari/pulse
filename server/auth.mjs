@@ -152,7 +152,7 @@ export function listClinicsForUser(db, userId) {
   if (!userId) return [];
   return db
     .prepare(`
-      SELECT c.id, c.slug, c.name, c.specialty, c.logo_url, c.palette, c.primary_color, c.city, c.state, c.is_demo,
+      SELECT c.id, c.slug, c.name, c.specialty, c.logo_url, c.palette, c.primary_color, c.city, c.state, c.is_demo, c.arcada,
              m.role AS member_role, m.accesses AS member_accesses, m.professional_id AS member_professional_id
       FROM clinics c
       JOIN clinic_members m ON m.clinic_id = c.id AND m.user_id = ?
@@ -169,6 +169,7 @@ export function listClinicsForUser(db, userId) {
       primaryColor: c.primary_color,
       city: c.city,
       state: c.state,
+      arcada: Boolean(c.arcada),
       isDemo: Boolean(c.is_demo),
       role: c.member_role,
       accesses: [...parseAccesses(c.member_accesses, c.member_role, c.member_professional_id)],

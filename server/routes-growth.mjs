@@ -293,6 +293,7 @@ function formatClinicFull(clinic, baseOrigin = "") {
     testimonials: safeJsonParse(clinic.testimonials_json, []),
     faqs: safeJsonParse(clinic.faqs_json, []),
     tvNotice: clinic.tv_notice,
+    arcada: Boolean(clinic.arcada),
     isDemo: Boolean(clinic.is_demo),
     createdAt: clinic.created_at,
     updatedAt: clinic.updated_at,
